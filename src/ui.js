@@ -60,12 +60,12 @@ ${Object.entries(PAGES).map(([p, [, rows]]) => `  <div class="rows ${p}">${rows.
   <dl class="facts"></dl>
 </div>`;
 
-const AA = ['auto', 'high', 'low', 'off'], LENS = ['fisheye', 'wide', 'straight'], QUALITY = ['auto', 'high', 'low'];
+const AA = ['auto', 'high', 'low', 'off'], LENS = ['straight', 'wide', 'fisheye'], QUALITY = ['auto', 'high', 'low'];
 export class UI {
   constructor(root, game) {
     this.root = root; this.game = game;
     const s = load(), n = v => Math.max(0, Math.round(+v) || 0);
-    this.save = { best: n(s.best), last: n(s.last), bestDrift: n(s.bestDrift), muted: !!s.muted, quality: QUALITY.includes(s.quality) ? s.quality : 'auto', aa: AA.includes(s.aa) ? s.aa : s.aa === 'standard' ? 'low' : 'auto', lens: s.base >= 3 && LENS.includes(s.lens) ? s.lens : 'fisheye', view: s.base >= 3 && ORDER.includes(s.view) ? s.view : ORDER[0], base: 3 /* since then fisheye and close are where everybody starts */, drive: Object.fromEntries(AIDS.map((k, i) => [k, stepsOf(k).includes(s.drive?.[k]) ? s.drive[k] : MODES.natural[i]])) };
+    this.save = { best: n(s.best), last: n(s.last), bestDrift: n(s.bestDrift), muted: !!s.muted, quality: QUALITY.includes(s.quality) ? s.quality : 'auto', aa: AA.includes(s.aa) ? s.aa : s.aa === 'standard' ? 'low' : 'auto', lens: s.base >= 4 && LENS.includes(s.lens) ? s.lens : LENS[0], view: s.base >= 3 && ORDER.includes(s.view) ? s.view : ORDER[0], base: 4 /* 3: close is the view everybody starts with; 4: straight is the lens */, drive: Object.fromEntries(AIDS.map((k, i) => [k, stepsOf(k).includes(s.drive?.[k]) ? s.drive[k] : MODES.natural[i]])) };
     game.quality = this.save.quality; game.aa = this.save.aa;
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)');
     root.innerHTML = HTML; root.dataset.state = 'loading'; root.classList.add('dim');
