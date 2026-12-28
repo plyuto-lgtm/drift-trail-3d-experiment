@@ -54,6 +54,7 @@
 #ui .keys{display:flex;align-items:flex-end;gap:1.5em;padding-bottom:.77em} /* its names stand on the line of the last row */
 @media (min-width:701px){#ui .keys,#ui .facts{margin-right:44px}} /* the page around the game keeps a round button in this corner */
 #ui .keys div{display:grid;justify-items:center;gap:.7em}
+#ui .keys b{display:flex;gap:1em;font-weight:inherit}
 #ui .keys span{display:grid;grid-template-columns:repeat(3,auto);gap:.28em}
 #ui .keys span kbd:first-child{grid-area:1/2}
 #ui .keys span kbd:nth-child(2){grid-area:2/1}#ui .keys span kbd:nth-child(3){grid-area:2/2}#ui .keys span kbd:nth-child(4){grid-area:2/3}

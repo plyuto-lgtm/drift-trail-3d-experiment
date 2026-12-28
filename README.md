@@ -34,7 +34,7 @@ Open http://localhost:8080. Opening `index.html` as a file doesn't work, because
 
 | Key | |
 |---|---|
-| Arrows | Drive |
+| W A S D or arrows | Drive |
 | Space | Handbrake |
 | C | View |
 | M | Map |

@@ -7,6 +7,7 @@ import { NAME, Records, typed } from './records.js';
 import { country, flag } from './country.js';
 import { Loading } from './loading.js';
 import { ORDER } from './camera.js';
+const WASD = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' };
 const START_S = globalThis.LL_OPTS?.s ?? 60, STORE = 'lastlight.v1';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const L = 8192, wd = d => d - L * Math.round(d / L);
@@ -57,7 +58,7 @@ const HTML = `
   <div class="result"><b></b><dl></dl><label class="who"><input aria-label="Your name" placeholder="Your name" maxlength="${NAME}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label></div>
   <table class="laps" aria-label="Records"></table>
 ${Object.entries(PAGES).map(([p, [, rows]]) => `  <div class="rows ${p}">${rows.map(([a, t, k], i) => `<button data-a="${a}"${k ? ` data-k="${k}"` : ''}${p === 'map' ? ' data-solid' : ''}${i || !LEAD.includes(p) ? '' : ' class="lead"'}><em>${t}</em>${VALUE.includes(a) || a === 'aids' ? '<span></span>' : ''}</button>`).join('')}</div>`).join('\n')}
-  <div class="keys" role="img" aria-label="Arrow keys drive, Space is the handbrake, C changes the view, M shows the map, Escape pauses">${keycap('<span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>', 'Drive')}${keycap('<kbd class="space">Space</kbd>', 'Handbrake')}${keycap('<kbd>C</kbd>', 'View')}${keycap('<kbd>M</kbd>', 'Map')}${keycap('<kbd>Esc</kbd>', 'Pause')}</div>
+  <div class="keys" role="img" aria-label="Arrow keys or W, A, S, D drive, Space is the handbrake, C changes the view, M shows the map, Escape pauses">${keycap('<b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></b>', 'Drive')}${keycap('<kbd class="space">Space</kbd>', 'Handbrake')}${keycap('<kbd>C</kbd>', 'View')}${keycap('<kbd>M</kbd>', 'Map')}${keycap('<kbd>Esc</kbd>', 'Pause')}</div>
   <dl class="facts"></dl>
 </div>`;
 
@@ -125,7 +126,7 @@ export class UI {
     if (this.page === 'name' && this.open_ && e.isTrusted && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.length === 1 && e.code !== 'Space') this.el.name.focus({ preventScroll: true }); // a letter always goes into the name
     if (document.activeElement === this.el.name && e.isTrusted && !this.#write(e)) return;
     if (!e.isTrusted || e.metaKey || e.ctrlKey || e.altKey) return;
-    const c = e.code, state = this.root.dataset.state; if (c.startsWith('Arrow') || c === 'Space') e.preventDefault(); if (!this.ready_) return;
+    const c = WASD[e.code] || e.code, state = this.root.dataset.state; if (c.startsWith('Arrow') || c === 'Space') e.preventDefault(); if (!this.ready_) return;
     if (!this.open_ && c === 'Escape' && this.#unpick()) return;
     if (!this.open_) { if (!repeat) { if (c === 'Escape' || c === 'KeyP') this.pause(); else if (c === 'KeyM') this.pause('map'); } return; }
     if (!this.el.menu.contains(document.activeElement)) this.#focus(); // the page around the game had the keyboard in between
@@ -133,7 +134,7 @@ export class UI {
     // on the start page the arrows are the pedals already: gas or a turn drives off at once, only down goes through the list
     if (this.page === 'start' && !repeat && (c === 'ArrowLeft' || c === 'ArrowRight' || c === 'ArrowUp' && i <= 0)) return this.#go();
     if (/^F\d/.test(c)) return; e.stopImmediatePropagation(); e.preventDefault(); // the menu owns the keyboard; the car never sees these
-    if (this.stale.has(c) || performance.now() < this.deaf) return; // a pedal that was down when the page opened is not a choice
+    if (this.stale.has(e.code) || performance.now() < this.deaf) return; // a pedal that was down when the page opened is not a choice
     const move = d => { const b = btns[(Math.max(i, 0) + d + btns.length) % btns.length]; b.focus({ preventScroll: true }); b.select?.(); };
     if (c === 'Tab') move(e.shiftKey ? -1 : 1);
     else if (c === 'ArrowUp') move(-1);
