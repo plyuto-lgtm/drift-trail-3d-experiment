@@ -90,6 +90,7 @@ export class UI {
   }
   fail(err) {
     const m = String(err?.message || err); this.loading.stop();
+    if (m === 'lost') try { const t = +sessionStorage.lost || 0; sessionStorage.lost = Date.now(); if (Date.now() - t > 6e4) { location.reload(); return; } } catch { } // starts again by itself, with a smaller picture; not twice within a minute
     if (this.page !== 'start') this.#page('start'); this.#open(true); this.root.dataset.state = 'error'; this.ready_ = false; for (const b of this.root.querySelectorAll('button')) b.disabled = true;
     this.el.err.textContent = m === 'nogpu' ? 'This game needs WebGPU, so open it in a recent Chrome, Edge or Safari.'
       : m === 'lost' ? 'The graphics device stopped, so reload the page to drive again.' : 'The game could not start, so reload the page to try again.';

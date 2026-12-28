@@ -6,7 +6,7 @@ export class Ctx {
     if (!navigator.gpu) throw new Error('nogpu');
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) throw new Error('nogpu');
-    const c = new Ctx(); c.canvas = canvas; c.adapter = adapter;
+    const c = new Ctx(); c.canvas = canvas; c.adapter = adapter; c.slow = !chromium() || !!globalThis.LL_OPTS?.slow;
     const want = ['timestamp-query','float32-filterable','rg11b10ufloat-renderable','shader-f16','texture-compression-bc','indirect-first-instance','subgroups'];
     const L = adapter.limits, lim = {};
     for (const [k, v] of Object.entries({ maxSampledTexturesPerShaderStage: 32, maxColorAttachmentBytesPerSample: 64, maxStorageBuffersPerShaderStage: 10, maxBufferSize: 1 << 29, maxStorageBufferBindingSize: 1 << 29, maxTextureDimension2D: 8192, maxStorageTexturesPerShaderStage: 8, maxComputeInvocationsPerWorkgroup: 256 })) if (L[k] !== undefined) lim[k] = Math.min(v, L[k]);
@@ -21,6 +21,8 @@ export class Ctx {
   }
   /* When all that was submitted is drawn. Safari does not always say so: then it is called done after a while, and the next one is asked again. False: it never came. */
   done(ms = 4000) { let w; return Promise.race([this.queue.onSubmittedWorkDone().then(() => true, () => false), new Promise(r => { w = setTimeout(r, ms, false); })]).then(v => { clearTimeout(w); if (!v) this.late = (this.late || 0) + 1; return v; }); }
+  /* Safari ends all graphics of the page when a piece of work is not done 3 s after it was handed in, and standing in the queue counts. So there the loading hands in one piece, waits until it is done, and only then the next. */
+  turn(f) { if (!this.slow) { try { return Promise.resolve(f()); } catch (e) { return Promise.reject(e); } } const p = (this._turn || Promise.resolve()).then(async () => { if (this.lost) throw new Error('lost'); const t = performance.now(), v = f(); if (!this.deaf && !await this.done(4000)) this.deaf = !this.lost; /* it does not tell: waiting would be for nothing */ this.worst = Math.max(this.worst || 0, performance.now() - t); return v; }); this._turn = p.catch(() => { }); return p; }
   #samplers() { const d = this.device;
     this.sRep = d.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 });
     this.sClamp = d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
@@ -81,7 +83,7 @@ export class Ctx {
   // assets/tex/<name>.webp -> GPUTexture with mips. Missing files give a neutral 1x1 fallback. once: only read while loading (packed into another texture); freed after the
   // start unless somebody else asked for the same file without it.
   tex(name, { srgb = name.endsWith('_a'), mips = true, path = `tex/${name}.webp`, alphaMips = false, once = false } = {}) { const k = path + srgb; if (!once) (this._keep ||= new Set()).add(k); if (this._tex.has(k)) return this._tex.get(k);
-    const p = (async () => { try { const r = await fetch(this.assetBase + path); if (!r.ok) throw 0; const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); const t = this.fromImage(bmp, { srgb, mips, label: name }); bmp.close(); return t; }
+    const p = (async () => { try { const r = await fetch(this.assetBase + path); if (!r.ok) throw 0; const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); const t = await this.turn(() => this.fromImage(bmp, { srgb, mips, label: name })); bmp.close(); return t; }
       catch (e) { console.info('missing texture ' + path); return this.fallback[name.slice(-1)] || this.fallback.a; } })(); this._tex.set(k, p); return p; }
   freeOnce() { const F = Object.values(this.fallback); for (const [k, p] of this._tex) if (!this._keep?.has(k)) { this._tex.delete(k); p.then(t => { if (!F.includes(t)) t.destroy(); }); } }
   fromImage(bmp, { srgb = false, mips = true, label } = {}) { const w = bmp.width, h = bmp.height, T = GPUTextureUsage;

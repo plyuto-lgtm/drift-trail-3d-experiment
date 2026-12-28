@@ -296,7 +296,7 @@ export default class Glass {
       c.pipeline({ label: 'glass', module: dr, kind: 'custom', cull: 'none', groups: [this.LD], targets: tg, depth }), c.pipeline({ label: 'wipers', module: dr, vs: 'vsw', fs: 'fsw', kind: 'custom', cull: 'none', groups: [this.LD], targets: tg, depth })]);
     const e = c.device.createCommandEncoder(); e.beginRenderPass({ colorAttachments: [{ view: this.sv, loadOp: 'clear', storeOp: 'store', clearValue: [.75, 0, 0, .4] }] }).end(); c.queue.submit([e.finish()]);
     // the car has been standing in the rain for a while
-    for (let i = 0; i < this.warm; i += this.STEPS) { const enc = c.device.createCommandEncoder(); for (let k = 0; k < this.STEPS; k++) { this.#wipers(1 / 14, .9); this.#uniform(k, 1 / 14, i / 14); this.#step(enc, k, 1 / 14); } c.queue.submit([enc.finish()]); } }
+    for (let i = 0; i < this.warm; i += this.STEPS) await c.turn(() => { const enc = c.device.createCommandEncoder(); for (let k = 0; k < this.STEPS; k++) { this.#wipers(1 / 14, .9); this.#uniform(k, 1 / 14, i / 14); this.#step(enc, k, 1 / 14); } c.queue.submit([enc.finish()]); }); }
   // amount 0..1, side -1 (left) .. 1 (right) or 'left' | 'right'
   splash(amount = .5, side = 0) { if (typeof side === 'string') side = side === 'left' ? -1 : side === 'right' ? 1 : 0; this.pending = Math.min(1.2, this.pending + amount); this.side = clamp(side || 0, -1, 1); if (amount > .35) this.wait = Math.min(this.wait, .25); }
   #fall() { const g = this.game, w = g.wx; return clamp(g.wet ?? .7, 0, 1) * (w?.fall === undefined ? 1 : Math.max(w.fall, .42 * w.snow)); } // what lands on the panes: rain, or snow that melts there

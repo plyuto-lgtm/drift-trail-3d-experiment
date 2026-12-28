@@ -96,7 +96,7 @@ export default class Sky {
     this.panos = [0, 1, 2].map(i => { const t = tex('pano' + i, Q.pano); return { view: t.createView(), off: [0, 0] }; }); this.cu = c.buffer(32, B.UNIFORM, 'cloudU'); this.pu = c.buffer(64, B.UNIFORM, 'panoU'); this.vA = T.nA.createView();
     for (const p of this.panos) p.bg = c.group(Lc, [{ buffer: this.cu }, this.sRep, T.nA.createView(), T.nD.createView(), T.wea.createView(), T.skyl.createView(), p.view]);
     this.lut = lut; this.tiles = Q.pano[0] * Q.pano[1] / Q.tile ** 2; this.tile = 0; this.cycle = 0; this.fade = 0;
-    const p0 = this.panos[0]; for (const p of this.panos) p.blue = blueAt(game.car?.state?.s || 0); this.#paintAll(p0);
+    const p0 = this.panos[0]; for (const p of this.panos) p.blue = blueAt(game.car?.state?.s || 0); await this.#paintAll(p0, f => c.turn(f));
     this.A = p0; this.Bp = p0; this.Cp = this.panos[1]; this.spare = this.panos[2]; this.Cp.off = [...this.off];
     T.comp = tex('skyPano', Q.comp, { usage: SB | U.COPY_SRC }); const cv = T.comp.createView(); this.Lco = Lco; this.cv = cv; this.#pairs();
 
@@ -115,7 +115,7 @@ export default class Sky {
     this.setGround(gm || c.shared.groundMap || null); this.glowM = glowMap(game.road); this.#glow(game);
     this.#roadStats(game);
     c.setShared('skyPano', cv); c.setShared('envCube', T.env.createView({ dimension: 'cube' })); c.setShared('fogVol', T.fog.createView());
-    const e = d.createCommandEncoder(); this.#uploadPano(); this.#compose(e, 0, Q.comp[0]); for (let i = 0; i < envMips + 2; i++) this.#env(e, i); d.queue.submit([e.finish()]); await d.queue.onSubmittedWorkDone();
+    const e = d.createCommandEncoder(); this.#uploadPano(); this.#compose(e, 0, Q.comp[0]); for (let i = 0; i < envMips + 2; i++) this.#env(e, i); await c.turn(() => d.queue.submit([e.finish()])); if (!c.slow) await d.queue.onSubmittedWorkDone();
   }
   // Optional: ground map on the torus, r = ground height, g = valley floor height (filterable float). null = use road level.
   setGround(view) { const c = this.ctx, T = this.T; this.ground = view; this.gFs = [[T.f0, T.f1], [T.f1, T.f0], [T.f0, T.fr]].map(([h, o]) => c.group(this.Lf, [{ buffer: o === T.fr ? this.fuR : this.fu }, h.createView(), o.createView(), T.nA.createView(), view || this.black.createView(), this.roadT.createView(), (this.levT || this.black).createView()])); }
@@ -140,7 +140,7 @@ export default class Sky {
   // Light and shadow that travel over the land with the clouds, part of the sun map (see FOG_MERGE_CS). A strip per frame: one round takes 16 frames, about 4 m of the way of a patch, which has edges of 60 m and more.
   #sunMap(e, row, n) { const u = this.suD, b = this.blue || 0, t = this.sunT || 0; u[0] = 1000 * 1.6 * WIND[0] * t % WORLD; u[1] = 1000 * 1.6 * WIND[1] * t % WORLD; u[2] = .30 * (1 - b); /* under the blue sky a pool of sun on a dark mountain is a lamp that wanders about */ u[3] = .30 + .70 * b; u[4] = row; this.ctx.queue.writeBuffer(this.su, 0, u);
     const q = e.beginComputePass({ label: 'sunMap', ...this.ctx.time('fog') }); q.setPipeline(this.P.merge); q.setBindGroup(0, this.gSu); q.dispatchWorkgroups(128, n / 8); q.end(); }
-  #paintAll(p) { const d = this.ctx.device; p.off = [...this.off]; for (let t = 0; t < this.tiles; t += 16) { const e = d.createCommandEncoder(), q = e.beginComputePass(); this.#paint(q, p, t, 16); q.end(); d.queue.submit([e.finish()]); } }
+  /* run: how each piece is handed in; without it all at once */ #paintAll(p, run) { const d = this.ctx.device; p.off = [...this.off]; const part = t => { const e = d.createCommandEncoder(), q = e.beginComputePass(); this.#paint(q, p, t, 16); q.end(); d.queue.submit([e.finish()]); }, all = []; for (let t = 0; t < this.tiles; t += 16) if (run) all.push(run(() => part(t))); else part(t); return run && Promise.all(all); }
   #paint(q, p, tile0, n) { const c = this.ctx, Q = this.Q; this.ctx.queue.writeBuffer(this.cu, 0, new Float32Array([...p.off, this.cycle % 16, tile0, Q.tile, Q.steps, Math.log2(Q.noise / 128), p.blue])); q.setPipeline(this.P.cloud); q.setBindGroup(0, this.lut); q.setBindGroup(1, p.bg); q.dispatchWorkgroups(Q.tile / 8, Q.tile / 8, Math.min(n, this.tiles - tile0)); }
   #pairs() { const c = this.ctx; this.gCo = c.group(this.Lco, [{ buffer: this.pu }, this.sRep, this.A.view, this.Bp.view, this.cv, this.vA]); this.gSky = null; }
   #uploadPano(col = 0) { const o = this.off, a = this.A.off, b = this.Bp.off; const u = this.puD ||= new Float32Array(16), D = this.deck; u[0] = o[0] - a[0]; u[1] = o[1] - a[1]; u[2] = o[0] - b[0]; u[3] = o[1] - b[1]; u[4] = this.fade; u[5] = col; u[6] = this.last?.az || 0; u[7] = this.last?.k || 0; for (let i = 0; i < 4; i++) u[8 + i] = D ? D[i] : 0; u[12] = o[0]; u[13] = o[1]; u[14] = this.time || 0; u[15] = this.blue || 0; this.ctx.queue.writeBuffer(this.pu, 0, u); }

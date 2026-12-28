@@ -7,6 +7,7 @@ if (!O.manual && globalThis.claude) import('./report.js').then(m => m.start(game
 // the sound loads beside the graphics, so its recordings are decoded before the drive starts
 const sound = O.manual ? null : import('./audio.js').then(async m => { step('sound', 0); const a = new m.Audio(); await a.init(); return a; }).catch(e => { console.error('audio: ' + e.message); return null; }).finally(() => step('sound', 1));
 if (!O.manual) { try { const m = await import('./ui.js'); ui = new m.UI(root, game); } catch (e) { console.info('no ui ' + e.message); } }
+try { game.frail = Date.now() - (+sessionStorage.lost || 0) < 36e5; } catch { } // the graphics stopped here within the last hour: a smaller picture
 try {
   await game.boot(document.getElementById('view'), step);
   if (ui && game.post) game.post.lens = ui.save.lens; // the first frame has the lens of the player
@@ -18,4 +19,4 @@ try {
     ui?.ready?.(); game.run(); game.bootMs.shown = Math.round(performance.now());
   }
   globalThis.__ready = true;
-} catch (e) { console.error(e.stack || e); globalThis.__fail = String(e.message || e); ui?.fail?.(e); }
+} catch (e) { if (game.ctx?.lost) e = new Error('lost'); console.error(e.stack || e); globalThis.__fail = String(e.message || e); ui?.fail?.(e); }
