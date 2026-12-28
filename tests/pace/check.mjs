@@ -22,4 +22,7 @@ r = run({ work: real(4), start: true }); say('a quarter', r, r.scale >= .499 && 
 r = run({ work: real(4, .75), start: true }); say('a quarter, a quarter less to do', r, r.scale >= .499 && r.late < .04 && r.looks < 3);
 r = run({ work: real(1), dvfs: 13, start: true, slow: t => t % 30 > 22 ? 1.35 : 1 }); say('every half minute a heavy stretch', r, r.scale > .74 && !r.bare && r.late < .05 && r.looks < 4);
 r = run({ work: real(2, .75), start: true, slow: t => t % 30 > 22 ? 1.35 : 1 }); say('the same on half the chip', r, r.scale >= .5 && r.late < .06 && r.looks < 5);
+// Safari: no timers, and in Low Power Mode or embedded only 30 pictures a second whatever the chip can do
+const capped = f => { const P = new Pace(); Object.assign(P, { lean: true, bare: true, poor: true }); let k = .5, t = 0, beat = 0; while (t < 180) { const w = real(f)(k, P); t += .0333; P.wait(w + 1); P.frame(w > 31 ? 50 : 33.3 + (rnd() - .5), 3); if (++beat % 10 === 0) k = P.step(t, k, .5, 1.6, true, true); } return { scale: k, late: 0, moves: 0, looks: 0, k0: .5, spare: P.spare, lean: P.lean, bare: P.bare, poor: P.poor }; };
+r = capped(1); say('shown at 30 only: climbs out of the savings', r, r.scale > 1 && !r.bare && !r.poor); r = capped(5); say('really that slow: stays low', r, r.scale < .7);
 if (bad) { console.log(bad + ' failed'); process.exit(1); } console.log('pace: all checks passed');
