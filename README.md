@@ -50,7 +50,7 @@ Open http://localhost:8080. Opening `index.html` as a file doesn't work, because
 | Interface | HTML, CSS, Canvas 2D, SVG |
 | Code | Plain JavaScript ES modules, Web Workers |
 | Assets | Python, C and Blender (`bpy`) scripts in `tools/` |
-| Records server (optional, not deployed) | Cloudflare Workers, D1 |
+| Records | Cloudflare Workers, Durable Objects with SQLite |
 
 ## Folders
 
@@ -58,7 +58,7 @@ Open http://localhost:8080. Opening `index.html` as a file doesn't work, because
 - `assets/`: textures, landscape, cabin, plants and sound. Sources and licences are in [`assets/CREDITS.md`](assets/CREDITS.md).
 - `tools/`: scripts that made the assets, test renders, and `site.sh`. Some expect a Linux machine and working files in `/tmp`.
 - `tests/`: physics, sound, pacing and interface checks.
-- `server/`: a records table shared by all players.
+- `server/laps.js`: the records of all players. The website runs it in its worker; without it every browser keeps its own.
 - `docs/architecture.md`: units, axes and module interfaces.
 
 ## Where to tune

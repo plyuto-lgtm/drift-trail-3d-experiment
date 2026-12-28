@@ -156,10 +156,10 @@
 @font-face{font-family:'LL Sans';src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/files/inter-cyrillic-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491}
 @font-face{font-family:'LL Sans';src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/files/inter-greek-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0370-03FF}
 #ui[data-page=rec] .rows.rec{position:relative;inset:auto;z-index:1;width:auto;opacity:1;visibility:inherit;transform:none;transition:opacity .3s .05s,transform .3s .05s var(--ease)}
-#ui .laps{position:absolute;right:var(--pad);bottom:var(--pad);border-collapse:collapse;font-size:1.2em;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
-#ui[data-page=rec] .laps{position:relative;inset:auto;z-index:0;grid-area:3/3;align-self:end;width:100%;opacity:1;visibility:inherit;transition:opacity .3s .05s}
+#ui .laps{position:absolute;right:var(--pad);bottom:var(--pad);--h:calc((100svh - 2*var(--pad))/20);border-collapse:collapse;font-size:min(1.2em,calc(var(--h)/1.7));opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
+#ui[data-page=rec] .laps{position:relative;inset:auto;z-index:0;grid-area:1/3/4/4;align-self:end;width:100%;opacity:1;visibility:inherit;transition:opacity .3s .05s}
 #ui .laps:has(tr)::before{content:'';position:absolute;z-index:-1;inset:-9.5em calc(-1*var(--pad) - 44px) calc(-1*var(--pad)) -14em;background:linear-gradient(90deg,transparent,rgb(var(--ink)/.16) 4em,rgb(var(--ink)/.68) 10em,rgb(var(--ink)/.84) 14em);-webkit-mask:linear-gradient(transparent,rgba(0,0,0,.16) 3em,rgba(0,0,0,.84) 7.5em,#000 9.5em);mask:linear-gradient(transparent,rgba(0,0,0,.16) 3em,rgba(0,0,0,.84) 7.5em,#000 9.5em)} /* a soft ground, as behind the display: the sky stays, the text can be read */
-#ui .laps td{padding:.52em 0 .52em .95em;white-space:nowrap;text-align:right;vertical-align:baseline}
+#ui .laps td{padding:min(.52em,calc((var(--h) - 1.3em)/2)) 0 min(.52em,calc((var(--h) - 1.3em)/2)) .95em;white-space:nowrap;text-align:right;vertical-align:baseline}
 #ui .laps td:first-child{width:1.25em;padding-left:0;opacity:.72}
 #ui .laps td:nth-child(2){width:0;line-height:0}
 #ui .laps td:nth-child(3){text-align:left;max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis;unicode-bidi:isolate}
@@ -181,7 +181,7 @@
 #ui .count .who{opacity:0}
 @media (min-width:701px){#ui[data-page=rec] .laps{width:calc(100% - 44px);margin-right:44px}}
 @media (max-width:700px){#ui[data-page=rec] .laps{grid-area:3/1;margin-bottom:1.6em}}
-@media (max-height:600px){#ui .laps td{padding-block:.36em}#ui .rows.name{padding-bottom:calc(1lh + .72em)}}
+@media (max-height:600px){#ui .rows.name{padding-bottom:calc(1lh + .72em)}}
 
 /* ---- the door and the loading (gate.js, loading.js) ---- */
 #gate{position:fixed;inset:0;z-index:2;overflow:hidden;background:rgb(var(--ink));color:#fff6ec;--u:clamp(16px,2vmin,21px);--pad:clamp(22px,3.4vmin,48px);--l:max(var(--pad),env(safe-area-inset-left));font:400 var(--u)/1.3 'LL Sans',ui-sans-serif,system-ui,-apple-system,'Helvetica Neue',sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;transition:opacity .35s;

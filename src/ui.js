@@ -165,16 +165,16 @@ export class UI {
     const T = { start: [lap, S.best && ['Best', num(S.best)], S.last && ['Last', num(S.last)]], pause: drives && [left, ['Time', clock(R.time)], ['Score', num(R.total)]], map: [lap, drives && left], rec: !this.asks && !this.rec.top.length && [['No laps yet', '']], finish: [this.at && ['', nth(this.at)], this.fresh && ['', 'New best'], R?.done && R.before && [`Lap ${R.lap}`, num(R.done.total)], !this.fresh && ['Best', num(S.best)]] }[this.page === 'name' ? 'finish' : this.page] || [];
     this.el.sub.innerHTML = T.filter(Boolean).map(([a, b]) => `<span${a ? '' : ' class="new"'}>${a ? `<small>${a}</small>` : ''}${b}</span>`).join('');
   }
-  /* The table: ten rows. The newest lap of this browser is marked, and takes the last row when its place is further down. */
+  /* The table: the twenty best. The own lap is marked. */
   #laps() {
-    const T = this.rec.top, me = T.findIndex(r => r.id === this.rec.last), S = T.slice(0, 10), t = this.el.laps, px = Math.round(parseFloat(getComputedStyle(t).fontSize) * .3) * 4; if (me > 9) S[9] = T[me];
-    t.replaceChildren(...S.map((r, i) => { const row = document.createElement('tr'), f = document.createElement('td'); f.append(flag(r.c, px)); row.classList.toggle('me', r.id === this.rec.last);
-      const [n, ...v] = [me > 9 && i === 9 ? me + 1 : i + 1, r.name || 'Driver', num(r.score), clock(r.time)].map(x => { const d = document.createElement('td'); d.textContent = x; return d; }); row.append(n, f, ...v); return row; })); this.#sub();
+    const t = this.el.laps, px = Math.round(parseFloat(getComputedStyle(t).fontSize) * .3) * 4;
+    t.replaceChildren(...this.rec.top.map((r, i) => { const row = document.createElement('tr'), f = document.createElement('td'); f.append(flag(r.c, px)); row.classList.toggle('me', this.rec.url ? this.rec.mine(r.id) : r.id === this.rec.last);
+      const [n, ...v] = [i + 1, r.name || 'Driver', num(r.score), clock(r.time)].map(x => { const d = document.createElement('td'); d.textContent = x; return d; }); row.append(n, f, ...v); return row; })); this.#sub();
   }
   #left() { const m = this.run.left; return m < 1000 ? [String(Math.ceil(m / 10) * 10), 'm'] : [(m / 1000).toFixed(1), 'km']; }
 
   /* ---- start, pause, finish ---- */
-  #drives() { this.#sign(); this.lap = ''; this.root.dataset.state = 'drive'; this.roll = null; this.sliding = false; this.el.drift.classList.remove('on', 'bank', 'lost'); this.#free(); this.#total(); this.#way(); this.#close(); }
+  #drives() { this.#sign(); this.rec.begin(); this.lap = ''; this.root.dataset.state = 'drive'; this.roll = null; this.sliding = false; this.el.drift.classList.remove('on', 'bank', 'lost'); this.#free(); this.#total(); this.#way(); this.#close(); }
   #go() { if (this.root.dataset.state !== 'start') return; this.game.started = true; this.#drives(); }
   pause(page = 'pause') { if (this.ready_ && this.root.dataset.state === 'drive' && !this.open_) { this.game.paused = true; this.#show(page); } }
   resume() { this.#close(); }
@@ -182,7 +182,7 @@ export class UI {
   /* The line is crossed: the car rolls out by itself, the result comes up. The big number runs up to the score. */
   #finish(S) {
     const R = this.run, D = R.done, s = this.save, e = this.el; this.root.dataset.state = 'finish'; this.fresh = D.total > s.best; s.best = Math.max(s.best, D.total); s.last = D.total; s.bestDrift = Math.max(s.bestDrift, R.best); this.#persist(); this.roll = { v: Math.max(S.speed, 7), t: 0 }; this.deaf = performance.now() + 900;
-    const rec = this.rec, put = () => { this.at = rec.place(this.lap); }; this.lap = rec.add({ score: D.total, time: R.time, drifts: R.drifts, c: country(), build: document.querySelector('meta[name=build]')?.content }); put(); e.name.value = rec.name;
+    const rec = this.rec, put = () => { this.at = rec.place(this.lap); }; this.lap = rec.add({ score: D.total, drift: D.drift, time: R.time, drifts: R.drifts, c: country(), build: document.querySelector('meta[name=build]')?.content }); put(); e.name.value = rec.name;
     rec.read().then(ok => { if (ok && this.lap) { put(); this.#sub(); } }); // the place is that in the table of everybody, as soon as it is known
     const rows = T => T.map(q => `<div>${q.map((v, i) => i ? `<dd>${v}</dd>` : `<dt>${v}</dt>`).join('')}</div>`).join('');
     e.parts.innerHTML = rows([...(R.before ? [[R.lap > 2 ? `Laps 1-${R.lap - 1}` : 'Lap 1', '', num(R.before)]] : []), ['Drifts', R.drifts, num(D.drift)], ['Time', clock(R.time), num(D.time)]]);
