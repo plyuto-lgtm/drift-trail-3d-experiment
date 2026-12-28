@@ -213,7 +213,7 @@
 #gate ::selection{background:#ffb066;color:rgb(var(--ink))}
 #gate [hidden]{display:none}
 #gate small{display:block;margin-top:1.1em;font-size:.88em;opacity:.78}
-@media (max-height:500px){#gate[data-why=touch]{--low:calc(var(--u)*21)}#gate p{font-size:1.5em}}
+@media (max-height:500px){#gate:is([data-why=touch],[data-why=safari]){--low:calc(var(--u)*21)}#gate p{font-size:1.5em}}
 @media (max-aspect-ratio:4/5){#gate{--u:clamp(16px,2.5vmin,21px)}#gate img{object-position:24% 26%}#gate picture::after{background:linear-gradient(transparent 64%,rgb(var(--ink)/.6) 80%)}#gate h1{font-size:clamp(50px,17vw,116px)}#gate button{width:min(100%,calc(var(--u)*22))}}
 /* the loading list: the whole on the line of the main action, a part on every line below it */
 #ui[data-page=start] .rows.start{position:relative;inset:auto}
