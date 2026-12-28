@@ -308,7 +308,7 @@ export default class Post {
   constructor(ctx) { this.ctx = ctx; this.reset = true; this.n = 0; this.tune = { con: 1, bri: 1, vig: 1, noise: 1, flare: 1 }; /* on top of every look, for the test pages: 1 is the look itself, 2 or 0 the most */ }
   // the fine picture needs smoothing over time: not without it, and not on a machine that is short of time
   // How many times finer the middle of the smoothed picture is than the drawn one. Above 1.5 not even the lettering on the dials gains anything that shows; W stays the measure for the fineness of textures (main.js)
-  up_(g) { return this.fine(g) ? this.up || (g?.lean ? 1.3 : 1.5) : 1; }
+  up_(g) { return this.fine(g) && g?.aa !== '1x' ? this.up || (g?.lean ? 1.3 : 1.5) : 1; }
   fine(g) { return g?.aa !== 'off' && g?.quality !== 'low'; }
   jitter(f) { if (this.ctx.game?.aa === 'off') return [0, 0]; const i = f % (this.W > this.ctx.w * 1.05 ? 64 : 16) + 1; /* the finer the picture against what is drawn, the more different points it takes */ return [H(i, 2) - .5, H(i, 3) - .5]; }
   async init(game) { const c = this.ctx, U = GPUBufferUsage; this.fmt = 'rgba16float'; this.dump = +(globalThis.LL_OPTS?.dump ?? 0); this.small = !this.dump && c.device.features.has('rg11b10ufloat-renderable') ? 'rg11b10ufloat' : 'rgba16float'; this.u = c.buffer(64, U.UNIFORM, 'postU'); this.x = c.buffer(32, U.STORAGE | 4 /* COPY_SRC */, 'exposure'); this.ud = new Float32Array(16); this.k = c.buffer(160, U.UNIFORM, 'look'); this.kd = new Float32Array(40);

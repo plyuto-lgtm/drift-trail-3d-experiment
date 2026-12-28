@@ -23,6 +23,7 @@ S={'loading-start':(GOLD,'hold=1','null',[]),'loading-early':(GOLD,'hold=1&at=.3
  'hud-end':(GATE,'','null',['key:ArrowUp','drive(6900,20);drive(6960,18,{drift:{active:true,points:4240,time:6}});drive(6980,18,{drift:{active:false}});drive(13707.65-430,20)','wait:1500']),
  'pause':(BLUE,'',SAVE,['key:ArrowUp','drive(6900,20);drive(6960,18,{drift:{active:true,points:1240,time:6}});drive(6980,18,{drift:{active:false}})','key:Escape','wait:500']),
  'handling':(GOLD,'',SAVE,['key:ArrowUp','drive(6900,20)','key:Escape','wait:100','key:ArrowDown','key:ArrowDown','key:ArrowDown','key:ArrowDown','key:Enter','wait:100','key:Enter','wait:400']),
+ 'hud-pick':(BLUE,'','null',['key:ArrowUp','drive(6900,20)',"ui.root.querySelector('[data-a=pick][data-k=s]').click()",'wait:500']),
  'map':(BLUE,'',SAVE,['key:ArrowUp','drive(5200,20)','key:m','wait:700']),
  'finish-count':(GATE,'',SAVE,['FINISH','wait:430']),
  'name':(GATE,'','null',['FINISH','wait:2300']),'name-again':(GATE,'',SAVE,['FINISH','wait:2300']),'finish':(GATE,'',SAVE,['FINISH','wait:2300','key:Enter','wait:700']),

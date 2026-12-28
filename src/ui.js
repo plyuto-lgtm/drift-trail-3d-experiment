@@ -35,11 +35,12 @@ const PAGES = {
   finish: ['Finish', [['restart', 'Drive again'], ['on', 'Keep driving']]] };
 const LEAD = ['start', 'pause', 'name', 'finish'], VALUE = ['sound', 'quality', 'aa', 'lens', 'view', 'mode', 'aid'];
 const keycap = (caps, name) => `<div>${caps}<small>${name}</small></div>`;
+const AA = ['auto', 'off', '1x', '2x', '4x'], LENS = ['straight', 'wide', 'fisheye'], QUALITY = ['auto', 'low', 'medium', 'high'];
 const HTML = `
 <div class="veil" aria-hidden="true"></div>
 <div class="hud" aria-hidden="true">
   <div class="total"></div>
-  <div class="fps"></div>
+  <div class="top"><span class="fps"></span>${[['q', 'Quality', QUALITY], ['s', 'Anti-aliasing', AA]].map(([a, name, T]) => `<div class="pick"><button data-a="pick" data-k="${a}" tabindex="-1">${name}<b></b><svg viewBox="0 0 10 6"><path d="M1 1l4 4 4-4"/></svg></button><ul>${T.map(q => `<li><button data-a="${a}" data-k="${q}" tabindex="-1">${cap(q)}</button></li>`).join('')}</ul></div>`).join('')}</div>
   <div class="drift"><b></b><div><span class="ang"></span><span class="combo"></span></div></div>
   <div class="speed"><b></b><small>km/h</small></div>
   <div class="way"><p><b></b><small></small><span></span></p><div><i></i><i></i><s></s><svg viewBox="0 0 16 16"><path d="M3 1.4v13.2"/><path d="M3 2h10.5v6.6H3z"/><path class="on" d="M3 2h3.5v3.3H3zM10 2h3.5v3.3H10zM6.5 5.3H10v3.3H6.5z"/></svg></div></div>
@@ -60,12 +61,11 @@ ${Object.entries(PAGES).map(([p, [, rows]]) => `  <div class="rows ${p}">${rows.
   <dl class="facts"></dl>
 </div>`;
 
-const AA = ['auto', 'high', 'low', 'off'], LENS = ['straight', 'wide', 'fisheye'], QUALITY = ['auto', 'high', 'low'];
 export class UI {
   constructor(root, game) {
     this.root = root; this.game = game;
     const s = load(), n = v => Math.max(0, Math.round(+v) || 0);
-    this.save = { best: n(s.best), last: n(s.last), bestDrift: n(s.bestDrift), muted: !!s.muted, quality: QUALITY.includes(s.quality) ? s.quality : 'auto', aa: AA.includes(s.aa) ? s.aa : s.aa === 'standard' ? 'low' : 'auto', lens: s.base >= 4 && LENS.includes(s.lens) ? s.lens : LENS[0], view: s.base >= 3 && ORDER.includes(s.view) ? s.view : ORDER[0], base: 4 /* 3: close is the view everybody starts with; 4: straight is the lens */, drive: Object.fromEntries(AIDS.map((k, i) => [k, stepsOf(k).includes(s.drive?.[k]) ? s.drive[k] : MODES.natural[i]])) };
+    this.save = { best: n(s.best), last: n(s.last), bestDrift: n(s.bestDrift), muted: !!s.muted, quality: QUALITY.includes(s.quality) ? s.quality : 'auto', aa: AA.includes(s.aa) ? s.aa : { high: '4x', low: '1x', standard: '1x' }[s.aa] || 'auto', lens: s.base >= 4 && LENS.includes(s.lens) ? s.lens : LENS[0], view: s.base >= 3 && ORDER.includes(s.view) ? s.view : ORDER[0], base: 4 /* 3: close is the view everybody starts with; 4: straight is the lens */, drive: Object.fromEntries(AIDS.map((k, i) => [k, stepsOf(k).includes(s.drive?.[k]) ? s.drive[k] : MODES.natural[i]])) };
     game.quality = this.save.quality; game.aa = this.save.aa;
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)');
     root.innerHTML = HTML; root.dataset.state = 'loading'; root.classList.add('dim');
@@ -103,6 +103,8 @@ export class UI {
     addEventListener('pointerdown', e => { window.focus(); if (!e.target.closest?.('button,.who')) { if (this.open_) e.preventDefault(); else g.canvas?.focus({ preventScroll: true }); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.#persist(); this.pause(); } });
     addEventListener('pagehide', () => { this.#persist(); this.#sign(); });
+    this.root.querySelector('.top').addEventListener('pointerdown', e => e.preventDefault()); // the keyboard stays with the car
+    addEventListener('pointerdown', e => { if (!e.target.closest?.('.pick')) this.#unpick(); }, true);
     this.root.addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.#act(b.dataset.a, 1, b.dataset.k); });
     this.el.menu.addEventListener('mousemove', e => { const b = e.target.closest('button'); if (b && b !== document.activeElement && !b.disabled && this.page !== 'name') b.focus({ preventScroll: true }); }); // one highlight, whoever moves it
     const name = this.el.name, put = e => { if (e.isComposing) return; const v = typed(name.value), at = Math.max(0, v.length - name.value.length + name.selectionEnd); if (v !== name.value) { name.value = v; name.setSelectionRange(at, at); }
@@ -123,6 +125,7 @@ export class UI {
     if (document.activeElement === this.el.name && e.isTrusted && !this.#write(e)) return;
     if (!e.isTrusted || e.metaKey || e.ctrlKey || e.altKey) return;
     const c = e.code, state = this.root.dataset.state; if (c.startsWith('Arrow') || c === 'Space') e.preventDefault(); if (!this.ready_) return;
+    if (!this.open_ && c === 'Escape' && this.#unpick()) return;
     if (!this.open_) { if (!repeat) { if (c === 'Escape' || c === 'KeyP') this.pause(); else if (c === 'KeyM') this.pause('map'); } return; }
     if (!this.el.menu.contains(document.activeElement)) this.#focus(); // the page around the game had the keyboard in between
     const btns = [...this.el.menu.querySelectorAll(this.page === 'map' ? '[data-z],.rows.map button' : `${this.page === 'name' ? '.who input,' : ''}.rows.${this.page} button`)], i = btns.indexOf(document.activeElement), a = btns[i]?.dataset.a, k = btns[i]?.dataset.k, home = this.#home();
@@ -149,8 +152,9 @@ export class UI {
   /* ---- the pages ---- */
   #home() { return { start: 'start', finish: 'finish' }[this.root.dataset.state] || 'pause'; }
   #up() { return this.page === 'aids' ? 'set' : this.#home(); } // where Back and Esc lead
+  #unpick() { const p = this.root.querySelector('.pick.open'); p?.classList.remove('open'); return !!p; } // the lists beside the frames per second
   #free() { const I = this.game.input; for (const k in I) I[k] = false; }
-  #show(p) { this.#free(); for (const c of this.down) this.stale.add(c); this.#page(p); this.#open(true); this.#focus(); }
+  #show(p) { this.#unpick(); this.#free(); for (const c of this.down) this.stale.add(c); this.#page(p); this.#open(true); this.#focus(); }
   #close() { const g = this.game; this.#open(false); document.activeElement?.blur?.(); g.canvas?.focus({ preventScroll: true }); g.paused = false; this.chart?.close(); }
   #page(p) {
     const was = this.page; this.page = this.root.dataset.page = p; this.el.title.textContent = PAGES[p][0]; this.#sub(); this.#labels();
@@ -192,6 +196,8 @@ export class UI {
   #aids() { const c = this.game.car; this.game.modeName = modeOf(this.save.drive); if (c?.aids) Object.assign(c.aids, this.save.drive); }
   #act(a, dir, k) {
     const g = this.game, S = this.save, turn = (T, v) => T[(T.indexOf(v) + dir + T.length) % T.length];
+    const open = this.root.querySelector('.pick.open'); open?.classList.remove('open'); if (a === 'pick') { const p = this.root.querySelector(`[data-a=pick][data-k=${k}]`).parentElement; if (p !== open) p.classList.add('open'); return; }
+    if (a === 'q' || a === 's') { if (a === 'q') S.quality = g.quality = k; else S.aa = g.aa = k; this.#labels(); return this.#persist(); } // beside the frames per second, while driving
     if (a === 'drive') return this.#go();
     if (a === 'resume') return this.resume();
     if (a === 'restart') return this.restart();
@@ -209,6 +215,7 @@ export class UI {
     this.#labels(); this.#persist();
   }
   #labels() {
+    for (const p of this.root.querySelectorAll('.pick')) { const h = p.firstElementChild, v = h.dataset.k === 'q' ? this.save.quality : this.save.aa; h.querySelector('b').textContent = cap(v); for (const b of p.querySelectorAll('li button')) b.classList.toggle('on', b.dataset.k === v); }
     const S = this.save, A = S.drive, v = (q, t) => { for (const e of this.root.querySelectorAll(`[data-a="${q}"] span`)) e.textContent = cap(t); };
     v('sound', S.muted ? 'off' : 'on'); v('quality', S.quality); v('aa', S.aa); v('lens', S.lens); v('aids', modeOf(A)); v('mode', modeOf(A)); v('view', String(this.game.camera?.view || S.view));
     for (const b of this.root.querySelectorAll('[data-a=aid]')) { const k = b.dataset.k, x = A[k]; b.lastElementChild.textContent = x === 0 ? 'Off' : !STEPS[k] ? 'On' : x < 1 ? 'Light' : x > 1 ? 'None' : 'Full'; }

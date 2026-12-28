@@ -12,7 +12,7 @@ lk=open('/tmp/ll-shot.lock','w');os.environ.get('NOLOCK') or fcntl.flock(lk,fcnt
 with sync_playwright() as p:
     b=p.chromium.launch(timeout=0,executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--enable-unsafe-webgpu','--enable-features=Vulkan','--use-webgpu-adapter=swiftshader','--use-vulkan=swiftshader','--ignore-gpu-blocklist','--disable-gpu-watchdog'])
     g=b.new_page();g.set_default_timeout(1500*1000);g.on('console',lambda m:m.type in('error','warning') and 'powerPref' not in m.text and print(f'[{m.type}] {m.text}'[:900],flush=True));g.on('pageerror',lambda e:print('[pageerror]',str(e)[:700],flush=True))
-    g.add_init_script('globalThis.LL_OPTS='+json.dumps(dict(manual=True,w=W,h=H_,shadow=2048,aa='high',dump=3)));g.goto(f'http://127.0.0.1:{srv.server_port}/index.html');g.wait_for_function('globalThis.__ready||globalThis.__fail');print('boot',g.evaluate('globalThis.__fail'),flush=True)
+    g.add_init_script('globalThis.LL_OPTS='+json.dumps(dict(manual=True,w=W,h=H_,shadow=2048,aa='4x',dump=3)));g.goto(f'http://127.0.0.1:{srv.server_port}/index.html');g.wait_for_function('globalThis.__ready||globalThis.__fail');print('boot',g.evaluate('globalThis.__fail'),flush=True)
     J='const u=new Uint8Array(await b.arrayBuffer());let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)'
     g.evaluate('async o=>{const b=await __game.still(o)}',st); print('scene %.0fs'%(time.time()-t0),flush=True); fcntl.flock(lk,fcntl.LOCK_UN); last=None; n=0
     while time.time()-t0<3.5*3600:

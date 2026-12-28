@@ -15,7 +15,7 @@ with sync_playwright() as p:
         t=f'[{m.type}] {m.text}'[:900]
         if t not in seen and len(seen)<25 and 'powerPreference' not in t:seen.add(t);print(t,flush=True)
     g.on('console',log);g.on('pageerror',lambda e:print('[pageerror]',str(e)[:700],flush=True))
-    g.add_init_script('globalThis.LL_OPTS='+json.dumps(dict(manual=True,w=W,h=H_,shadow=2048,aa='high',**json.loads(os.environ.get('OPT','{}')))));g.goto(f'http://127.0.0.1:{srv.server_port}/index.html')
+    g.add_init_script('globalThis.LL_OPTS='+json.dumps(dict(manual=True,w=W,h=H_,shadow=2048,aa='4x',**json.loads(os.environ.get('OPT','{}')))));g.goto(f'http://127.0.0.1:{srv.server_port}/index.html')
     try:
         g.wait_for_function('globalThis.__ready||globalThis.__fail');t1=time.time();f=g.evaluate('globalThis.__fail')
         if f:print('FAIL',f);sys.exit(1)

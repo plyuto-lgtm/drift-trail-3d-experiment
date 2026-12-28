@@ -109,7 +109,19 @@
 #ui .way::before,#ui .nav::before{content:'';position:absolute;z-index:-1}
 #ui .way::before,#ui .nav::before{inset:-5em -7em calc(-1*var(--pad)) calc(-1*var(--pad));background:radial-gradient(farthest-side at 0 100%,var(--soft),rgb(var(--ink)/.68) 52%,rgb(var(--ink)/.26) 78%,transparent)}
 #ui .nav::before{inset:-13em calc(-1*var(--pad)) calc(-1*var(--pad)) -9em;background:radial-gradient(farthest-side at 100% 100%,var(--soft),rgb(var(--ink)/.68) 52%,rgb(var(--ink)/.26) 78%,transparent)}
-#ui .fps{position:absolute;left:var(--pad);top:var(--pad);line-height:1;opacity:.8;font-variant-numeric:tabular-nums}
+#ui .top{position:absolute;left:var(--pad);top:calc(var(--pad) - .7em);display:flex;align-items:center;line-height:1}
+#ui .fps{min-width:4.6em;opacity:.8}
+#ui .pick{position:relative;margin-right:.6em}
+#ui .top button{display:flex;align-items:center;padding:.7em .6em;line-height:1;white-space:nowrap;text-shadow:inherit;opacity:.62;transition:opacity .15s}
+#ui .top button:hover,#ui .pick.open>button,#ui .top li .on{opacity:1}
+#ui .pick b{margin-left:.5em;font-weight:500;letter-spacing:0;line-height:inherit;color:#fff6ec}
+#ui .pick svg{width:.62em;margin-left:.45em;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;transition:rotate .15s}
+#ui .pick.open svg{rotate:180deg}
+#ui .pick ul{position:absolute;left:0;top:100%;min-width:100%;padding:.3em 0;list-style:none;border-radius:.42em;background:rgb(var(--ink)/.86);visibility:hidden;opacity:0;transition:opacity .15s,visibility 0s .15s}
+#ui .pick.open ul{visibility:visible;opacity:1;transition:opacity .1s}
+#ui .pick li button{width:100%;padding-block:.55em}
+#ui .pick li .on{color:var(--glow)}
+#ui[data-state=drive]:not(.dim) .top button{pointer-events:auto}
 #ui .total{position:absolute;right:var(--pad);top:var(--pad);font-size:1.9em;font-weight:300;line-height:1;letter-spacing:-.02em;opacity:0;transition:opacity .5s}
 #ui .total.on{opacity:1}
 #ui .drift{position:absolute;left:50%;top:9%;translate:-50% 0;display:grid;justify-items:center;gap:.35em;opacity:0;scale:var(--grow,1);transition:opacity .25s,scale .25s var(--ease)}
