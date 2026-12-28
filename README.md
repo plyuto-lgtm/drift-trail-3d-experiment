@@ -2,6 +2,10 @@
 
 A first-person driving game that runs in the browser: a rear-wheel-drive coupé drifting on a wet mountain road at sunset. One lap of 13.7 km, written in raw WebGPU with no engine, no libraries and no build step.
 
+**Play:** [plyuto.design/lab/sundown-slide](https://plyuto.design/lab/sundown-slide)
+
+**Runs on:** the [plyuto-design](https://github.com/plyuto-lgtm/plyuto-design) website, as a finished build in `public/lab/sundown-slide/`. `tools/site.sh` puts it there.
+
 ![A snowy summit in the evening sun](docs/screenshots/summit.jpg)
 
 | | |
