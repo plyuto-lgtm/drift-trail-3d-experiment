@@ -8,8 +8,7 @@
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS",
-		// The game's files skip the server: they are many, and nothing has to be decided about them
-		"run_worker_first": ["/*", "!/sundown-slide/files/*"]
+		"run_worker_first": true
 	},
 	// The global records, made by the first deploy as well
 	"durable_objects": { "bindings": [{ "name": "LAPS", "class_name": "Laps" }] },
