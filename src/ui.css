@@ -1,0 +1,232 @@
+@font-face{font-family:'LL Sans';src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/files/inter-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--ink:9 9 9} /* the black of the car in the picture (look.js, lift): every shade behind text is made of it, so none shows on the dark cabin */
+#ui{position:fixed;inset:0;z-index:1;pointer-events:none;color:#fff6ec;--u:clamp(13px,1.6vmin,21px);--pad:clamp(18px,3.4vmin,48px);--ease:cubic-bezier(.2,.7,.2,1);--soft:rgb(var(--ink)/.72);--glow:#ffb066;--col:calc(var(--u)*21);
+  font:400 var(--u)/1.3 'LL Sans',ui-sans-serif,system-ui,-apple-system,'Helvetica Neue',sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+#ui *{box-sizing:border-box;margin:0;padding:0}
+#ui em,#ui i,#ui s{font-style:normal;text-decoration:none}
+#ui b,#ui h1{font-weight:200;letter-spacing:-.025em;line-height:1}
+#ui small{font-size:.82em}
+#ui button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;outline:0;text-align:left}
+
+/* ---- the menu: title above on the left, rows below on the left, a second column below on the right; the road stays free between them ---- */
+#ui .scrim,#ui .deep,#ui .veil{position:absolute;inset:0;opacity:0;transition:opacity .5s}
+#ui .scrim{background:linear-gradient(90deg,rgb(var(--ink)/.90),rgb(var(--ink)/.84) 24%,rgb(var(--ink)/.5) 46%,rgb(var(--ink)/.16) 72%,rgb(var(--ink)/.1)),linear-gradient(transparent 50%,rgb(var(--ink)/.84) 88%)}
+#ui .deep{background:rgb(var(--ink))}
+#ui.dim .scrim{opacity:1}
+#ui.dim[data-page=map] .deep{opacity:.965}
+#ui[data-state=loading] .deep,#ui[data-state=error] .deep{opacity:1}
+#ui[data-state=start] .deep{transition-duration:.9s}
+#ui .veil{background:rgb(var(--ink));transition-duration:.3s}
+#ui.back .veil{opacity:.6}
+
+#ui .menu{position:absolute;inset:0;padding:var(--pad);display:grid;grid-template:auto minmax(1.6em,1fr) auto/minmax(0,var(--col)) minmax(1.6em,1fr) auto;opacity:0;visibility:hidden;overflow:hidden auto;overscroll-behavior:contain;transition:opacity .35s,visibility 0s .35s}
+#ui .menu.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .35s} /* visible at once: what is hidden can not take the focus */
+#ui header{grid-area:1/1/2/-1;justify-self:start;z-index:1}
+#ui h1{font-size:clamp(30px,4.6vmin,56px)}
+#ui[data-page=start] h1{font-size:clamp(50px,11.5vmin,144px);letter-spacing:-.045em;margin:-.06em 0 0 -.085em}
+#ui header p{display:flex;flex-wrap:wrap;gap:.2em 1.7em;margin-top:.7em;min-height:1.3em;font-size:1.1em}
+#ui[data-page=start] header p{margin-top:1.1em}
+#ui header small{margin-right:.55em;opacity:.72}
+#ui .new{color:var(--glow)}
+
+#ui .rows,#ui .keys,#ui .facts,#ui .err,#ui .load{grid-row:3;align-self:end}
+#ui .rows,#ui .err,#ui .load{grid-column:1}
+#ui .rows{display:flex;flex-direction:column;font-size:1.2em;position:absolute;left:var(--pad);bottom:var(--pad);width:min(var(--col),100% - 2*var(--pad));opacity:0;visibility:hidden;transform:translateY(5px);transition:opacity .15s,visibility 0s .15s,transform .15s}
+#ui[data-page=start] .rows.start,#ui[data-page=pause] .rows.pause,#ui[data-page=aids] .rows.aids,#ui[data-page=set] .rows.set,#ui[data-page=map] .rows.map,#ui[data-page=name] .rows.name,#ui[data-page=finish] .rows.finish{position:static;width:auto;opacity:1;visibility:inherit;transform:none;transition:opacity .3s .05s,transform .3s .05s var(--ease)}
+#ui .rows button{display:flex;align-items:baseline;gap:1em;padding:.52em 0;opacity:.78;background:linear-gradient(var(--glow),var(--glow)) 0 100%/0 1.5px no-repeat;transition:opacity .2s,background-size .3s var(--ease)}
+#ui .rows span{margin-left:auto}
+#ui .rows .lead{font-size:1.9em;font-weight:300;letter-spacing:-.02em;padding:.24em 0 .3em;margin-bottom:.3em;line-height:1.15}
+#ui .rows button:focus{opacity:1;background-size:100% 1.5px}
+#ui .rows.map{justify-self:start;z-index:1}
+
+/* the line that fills while the game loads is the line that then marks the main action: nothing moves when it is ready */
+#ui .rows em,#ui .rows span,#ui .keys{transition:opacity .5s}
+#ui[data-state=loading] .rows em,#ui[data-state=loading] .rows span{opacity:0}
+#ui[data-state=loading] .rows .lead{opacity:1;background:linear-gradient(var(--glow),var(--glow)) 0 100%/calc(var(--load,0)*100%) 1.5px no-repeat,linear-gradient(rgba(255,246,236,.2),rgba(255,246,236,.2)) 0 100%/100% 1.5px no-repeat;transition:background-size .4s var(--ease)}
+#ui .load{width:1px;height:1px;overflow:hidden;visibility:hidden}
+#ui[data-state=loading] .load{visibility:visible}
+#ui .err{display:none;font-size:1.2em;line-height:1.45;text-wrap:balance}
+#ui[data-state=error] .err{display:block}
+#ui[data-state=error] :is(.rows,.keys){visibility:hidden!important}
+
+#ui .keys,#ui .facts{grid-column:3;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+#ui:is([data-page=start],[data-page=pause]) .keys,#ui[data-page=finish] .facts{opacity:1;visibility:inherit;transition:opacity .3s}
+#ui .keys{display:flex;align-items:flex-end;gap:1.5em;padding-bottom:.77em} /* its names stand on the line of the last row */
+@media (min-width:701px){#ui .keys,#ui .facts{margin-right:44px}} /* the page around the game keeps a round button in this corner */
+#ui .keys div{display:grid;justify-items:center;gap:.7em}
+#ui .keys span{display:grid;grid-template-columns:repeat(3,auto);gap:.28em}
+#ui .keys span kbd:first-child{grid-area:1/2}
+#ui .keys span kbd:nth-child(2){grid-area:2/1}#ui .keys span kbd:nth-child(3){grid-area:2/2}#ui .keys span kbd:nth-child(4){grid-area:2/3}
+#ui kbd{font:500 .86em/1 inherit;font-family:inherit;display:grid;place-items:center;min-width:2.25em;height:2.25em;padding:0 .6em;border:1px solid rgba(255,246,236,.42);border-radius:.42em}
+#ui kbd.space{width:8.4em}
+#ui .keys small{opacity:.78}
+
+#ui dl{display:grid}
+#ui dl div{display:flex;align-items:baseline;gap:1.4em;padding:.36em 0}
+#ui dt{opacity:.78}
+#ui dd{margin-left:auto;text-align:right}
+#ui .facts{min-width:15em;font-size:1.1em;padding-bottom:.27em}
+#ui .result{grid-area:2/1;align-self:end;display:none;margin:1em 0 1.7em}
+#ui:is([data-page=name],[data-page=finish]) .result{display:block;position:relative}
+#ui .result b{display:block;font-size:clamp(50px,11.5vmin,144px);letter-spacing:-.045em;margin:0 0 .16em -.065em}
+#ui .result dl{font-size:1.1em}
+#ui .result dd{margin:0}
+#ui .result dd+dd{margin-left:auto}
+#ui .result dt{min-width:4em}
+#ui .new,#ui .result dl,#ui .facts{transition:opacity .5s}
+#ui .count .new,#ui .count .result dl,#ui .count .facts{opacity:0}
+
+/* ---- the map page ---- */
+#ui .atlas{position:absolute;inset:0;padding:var(--pad);overflow:hidden;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+#ui[data-page=map] .atlas{opacity:1;visibility:inherit;transition:opacity .4s}
+#ui .atlas canvas,#ui .atlas>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ui .atlas path{fill:none;stroke-linejoin:round;transition:stroke-width .25s var(--ease)}
+#ui .atlas .case{stroke:rgb(var(--ink));stroke-width:calc(var(--r)*1px + 5px)}
+#ui .atlas .hit{stroke:transparent;stroke-width:24px;pointer-events:stroke}
+#ui .atlas .road{stroke:var(--c);stroke-width:calc(var(--r)*1px)}
+#ui .atlas .done{stroke:#fff6ec;stroke-width:calc(var(--r)*.22px);opacity:.92}
+#ui .atlas .done.dark{stroke:rgb(var(--ink));opacity:.55}
+#ui .atlas .zero{stroke:#fff6ec;stroke-width:2px}
+#ui .atlas .tick{stroke:#fff6ec;stroke-width:1px;opacity:.55}
+#ui .atlas text{fill:#fff6ec;font-weight:500}
+#ui .atlas .kms text{font-size:var(--small);font-weight:400;text-anchor:middle;opacity:.62}
+#ui .atlas .len{font-size:var(--small);font-weight:400;opacity:.66}
+#ui .atlas .tag rect{fill:transparent;pointer-events:all}
+#ui .atlas .sign{color:#fff6ec;opacity:.8;overflow:visible}
+#ui .atlas .sign path{stroke:currentColor;stroke-width:1.2;stroke-linecap:round}
+#ui .atlas .me{fill:#fff;stroke:rgb(var(--ink));stroke-width:3px;paint-order:stroke}
+#ui .atlas [data-z]{outline:0;transition:opacity .25s}
+#ui .atlas.lift [data-z],#ui .atlas.lift .kms{opacity:.3}
+#ui .atlas .kms{transition:opacity .25s}
+#ui .atlas.lift .hot{opacity:1}
+#ui .atlas .hot .road{stroke-width:calc(var(--r)*1.45px)}
+
+/* ---- while driving: above what is earned, below where the car is ---- */
+#ui .hud{position:absolute;inset:0;transition:opacity .5s;text-shadow:0 0 2px rgb(var(--ink)/.75),0 0 12px rgb(var(--ink)/.6)}
+#ui:not([data-state=drive]) .hud,#ui.dim .hud{opacity:0;transition-duration:.25s}
+#ui .hud small{margin-left:.3em}
+/* the corners and, during a slide, the upper edge get darker like in a lens: light text stays readable on bright fog and sky */
+#ui .way::before,#ui .nav::before{content:'';position:absolute;z-index:-1}
+#ui .way::before,#ui .nav::before{inset:-5em -7em calc(-1*var(--pad)) calc(-1*var(--pad));background:radial-gradient(farthest-side at 0 100%,var(--soft),rgb(var(--ink)/.68) 52%,rgb(var(--ink)/.26) 78%,transparent)}
+#ui .nav::before{inset:-13em calc(-1*var(--pad)) calc(-1*var(--pad)) -9em;background:radial-gradient(farthest-side at 100% 100%,var(--soft),rgb(var(--ink)/.68) 52%,rgb(var(--ink)/.26) 78%,transparent)}
+#ui .fps{position:absolute;left:var(--pad);top:var(--pad);line-height:1;opacity:.8;font-variant-numeric:tabular-nums}
+#ui .total{position:absolute;right:var(--pad);top:var(--pad);font-size:1.9em;font-weight:300;line-height:1;letter-spacing:-.02em;opacity:0;transition:opacity .5s}
+#ui .total.on{opacity:1}
+#ui .drift{position:absolute;left:50%;top:9%;translate:-50% 0;display:grid;justify-items:center;gap:.35em;opacity:0;scale:var(--grow,1);transition:opacity .25s,scale .25s var(--ease)}
+#ui .drift b{font-size:clamp(34px,6vmin,80px);font-weight:300}
+#ui .drift div{display:flex;gap:1em;font-weight:500}
+#ui .combo:empty{display:none}
+#ui .drift.on{opacity:1}
+#ui .drift,#ui .total{text-shadow:0 0 1px rgb(var(--ink)/.7),0 1px 3px rgb(var(--ink)/.55),0 0 10px rgb(var(--ink)/.45)} /* no shade behind the points: only the letters hold themselves against a bright sky */
+#ui .drift.bank{left:calc(100% - var(--pad));top:var(--pad);translate:-100% -20%;scale:.35;transition:opacity .6s .15s,scale .6s var(--ease),translate .6s var(--ease),left .6s var(--ease),top .6s var(--ease)} /* earned: it travels into the total */
+#ui .drift.lost{translate:-50% 1.6em;color:#ff7a4d;transition:opacity .7s .25s,translate .9s cubic-bezier(.5,0,.8,.4)} /* lost: it falls */
+#ui .speed{position:absolute;left:50%;bottom:var(--pad);translate:-50% 0;opacity:0}
+#ui .speed.on{opacity:1}
+#ui .speed b{font-size:2.6em;font-weight:300}
+
+#ui .way{position:absolute;left:var(--pad);bottom:var(--pad);width:min(23em,100% - 2*var(--pad) - 14em)}
+#ui .way p{display:flex;align-items:baseline;line-height:1}
+#ui .way b{font-size:1.9em;font-weight:300;letter-spacing:-.02em}
+#ui .way span{margin-left:auto;font-size:.9em;opacity:.8}
+#ui .way div{position:relative;height:3px;margin:.95em 1.9em .3em 0}
+#ui .way i{position:absolute;inset:0;background:var(--zones);opacity:.42}
+#ui .way i+i{opacity:1;clip-path:inset(0 calc(100% - var(--at)*100%) 0 0)}
+#ui .way s{position:absolute;left:calc(var(--at)*100% - 1px);top:-4px;width:2px;height:11px;background:#fff;box-shadow:0 0 0 1.5px rgb(var(--ink)/.7)}
+#ui .way svg{position:absolute;left:calc(100% + .45em);bottom:-.25em;width:1.35em;height:1.35em;overflow:visible;opacity:.85;transition:opacity .4s}
+#ui .way path{fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+#ui .way path.on{fill:currentColor;stroke:none}
+#ui .near svg{opacity:1}
+
+#ui .nav{position:absolute;right:var(--pad);bottom:var(--pad);display:grid;justify-items:center;gap:.35em}
+#ui canvas.map{display:block;width:clamp(104px,15vmin,168px);height:auto;aspect-ratio:4/5}
+#ui .turn{display:flex;align-items:center;justify-content:center;gap:.5em;height:2.2em;opacity:0;color:#f0eee8;transition:opacity .35s,color .25s;font-weight:500}
+#ui .turn.on{opacity:1}
+#ui .turn svg{width:2em;height:2em;overflow:visible;filter:drop-shadow(0 0 1.5px rgb(var(--ink)/.8))}
+#ui .turn path{fill:none;stroke:currentColor;stroke-linejoin:round}
+#ui .turn path+path{fill:currentColor;stroke:none}
+#ui .turn span{font-size:1.15em;min-width:3.2em}
+
+@media (max-width:700px){#ui .menu{grid-template:auto minmax(1.2em,1fr) auto auto/minmax(0,1fr)}#ui .rows,#ui .err,#ui .load{grid-row:4}#ui .keys,#ui .facts{grid-area:3/1}#ui .keys{margin-bottom:2.4em;gap:1em;justify-content:space-between}#ui kbd.space{width:5.4em}#ui .facts{margin-bottom:1.6em}#ui .rows{bottom:var(--pad)}#ui .result{margin-bottom:.6em}
+  #ui .scrim{background:linear-gradient(rgb(var(--ink)/.84),rgb(var(--ink)/.5) 30%,rgb(var(--ink)/.9) 56%,rgb(var(--ink)/.94))}}
+@media (max-height:600px){#ui .rows button{padding-block:.36em}#ui .rows .lead{padding:.14em 0 .2em}#ui .result{margin-bottom:.7em}#ui dl div{padding-block:.22em}}
+@media (prefers-reduced-motion:reduce){#ui *,#ui *::before{transition-property:opacity,visibility!important;animation:none!important}#ui .rows{transform:none}#ui .drift.bank{left:50%;top:9%;translate:-50% 0;scale:1}#ui .drift.lost{translate:-50% 0}}
+
+/* ---- records: the table on the lines of the rows, in the right column; the name under the result ---- */
+@font-face{font-family:'LL Sans';src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/files/inter-latin-ext-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:'LL Sans';src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/files/inter-cyrillic-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491}
+@font-face{font-family:'LL Sans';src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/files/inter-greek-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0370-03FF}
+#ui[data-page=rec] .rows.rec{position:relative;inset:auto;z-index:1;width:auto;opacity:1;visibility:inherit;transform:none;transition:opacity .3s .05s,transform .3s .05s var(--ease)}
+#ui .laps{position:absolute;right:var(--pad);bottom:var(--pad);border-collapse:collapse;font-size:1.2em;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
+#ui[data-page=rec] .laps{position:relative;inset:auto;z-index:0;grid-area:3/3;align-self:end;width:100%;opacity:1;visibility:inherit;transition:opacity .3s .05s}
+#ui .laps:has(tr)::before{content:'';position:absolute;z-index:-1;inset:-9.5em calc(-1*var(--pad) - 44px) calc(-1*var(--pad)) -14em;background:linear-gradient(90deg,transparent,rgb(var(--ink)/.16) 4em,rgb(var(--ink)/.68) 10em,rgb(var(--ink)/.84) 14em);-webkit-mask:linear-gradient(transparent,rgba(0,0,0,.16) 3em,rgba(0,0,0,.84) 7.5em,#000 9.5em);mask:linear-gradient(transparent,rgba(0,0,0,.16) 3em,rgba(0,0,0,.84) 7.5em,#000 9.5em)} /* a soft ground, as behind the display: the sky stays, the text can be read */
+#ui .laps td{padding:.52em 0 .52em .95em;white-space:nowrap;text-align:right;vertical-align:baseline}
+#ui .laps td:first-child{width:1.25em;padding-left:0;opacity:.72}
+#ui .laps td:nth-child(2){width:0;line-height:0}
+#ui .laps td:nth-child(3){text-align:left;max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis;unicode-bidi:isolate}
+#ui .laps td:last-child{opacity:.78}
+#ui .laps .me{color:var(--glow)}
+#ui .laps .me td{opacity:1}
+#ui .laps .flag{vertical-align:-.1em}
+#ui .laps .flag[title]{border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+/* the name stands where the numbers of the lap come next, and Save where Drive again comes: nothing moves */
+#ui .who{position:absolute;inset:auto 0 0;display:none;cursor:text;transition:opacity .5s;background:linear-gradient(var(--glow),var(--glow)) 0 100%/0 1.5px no-repeat,linear-gradient(rgba(255,246,236,.2),rgba(255,246,236,.2)) 0 100%/100% 1.5px no-repeat}
+#ui[data-page=name] .who{display:block}
+#ui[data-page=name] .result dl{visibility:hidden}
+#ui .who:focus-within{background-size:100% 1.5px,100% 1.5px}
+#ui .who input{display:block;width:100%;height:auto;padding:.24em 0 .3em;font:inherit;line-height:1.15;font-size:2.28em;font-weight:300;letter-spacing:-.02em;color:inherit;background:none;border:0;border-radius:0;outline:0;caret-color:var(--glow);user-select:text;-webkit-user-select:text}
+#ui .who input::placeholder{color:inherit;opacity:.5}
+#ui .who input::selection{background:rgba(255,176,102,.24)}
+#ui .rows.name{padding-bottom:calc(1lh + 1.04em)}
+#ui .rows.name button:hover{opacity:1;background-size:100% 1.5px}
+#ui .count .who{opacity:0}
+@media (min-width:701px){#ui[data-page=rec] .laps{width:calc(100% - 44px);margin-right:44px}}
+@media (max-width:700px){#ui[data-page=rec] .laps{grid-area:3/1;margin-bottom:1.6em}}
+@media (max-height:600px){#ui .laps td{padding-block:.36em}#ui .rows.name{padding-bottom:calc(1lh + .72em)}}
+
+/* ---- the door and the loading (gate.js, loading.js) ---- */
+#gate{position:fixed;inset:0;z-index:2;overflow:hidden;background:rgb(var(--ink));color:#fff6ec;--u:clamp(16px,2vmin,21px);--pad:clamp(22px,3.4vmin,48px);--l:max(var(--pad),env(safe-area-inset-left));font:400 var(--u)/1.3 'LL Sans',ui-sans-serif,system-ui,-apple-system,'Helvetica Neue',sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;transition:opacity .35s;
+  display:flex;flex-direction:column;justify-content:space-between;padding:max(var(--pad),env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) max(var(--pad),env(safe-area-inset-bottom)) var(--l)}
+#gate.off{opacity:0;pointer-events:none}
+#gate *{box-sizing:border-box;margin:0;padding:0}
+#gate picture,#gate img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:16% 60%}
+#gate picture::after{content:'';position:absolute;inset:0;background:radial-gradient(farthest-side at 0 0,rgb(var(--ink)/.72),rgb(var(--ink)/.62) 45%,rgb(var(--ink)/.3) 72%,transparent) 0 0/calc(clamp(50px,11.5vmin,144px)*7 + var(--l)*3.6) calc(clamp(50px,11.5vmin,144px)*4.4) no-repeat,radial-gradient(farthest-side at 0 100%,rgb(var(--ink)/.8),rgb(var(--ink)/.7) 50%,transparent) 0 100%/calc(var(--u)*23 + var(--l)*4) var(--low,calc(var(--u)*11)) no-repeat}
+#gate h1,#gate>div{position:relative}
+#gate h1{font-size:clamp(50px,11.5vmin,144px);font-weight:200;line-height:1;letter-spacing:-.045em;margin:-.06em 0 0 -.085em}
+#gate>div{width:100%}
+#gate p{font-size:1.7em;font-weight:300;line-height:1.22;letter-spacing:-.02em;text-wrap:balance}
+#gate span{display:block}
+#gate button{display:block;width:min(100%,calc(var(--u)*17.5));min-height:48px;margin-top:.7em;padding:.52em 0;font:inherit;font-size:1.2em;color:inherit;text-align:left;border:0;cursor:pointer;background:linear-gradient(#ffb066,#ffb066) 0 100%/100% 1.5px no-repeat}
+#gate output{display:block;margin-top:1em;padding:.7em 0;font-size:.94em;user-select:all;-webkit-user-select:all}
+#gate ::selection{background:#ffb066;color:rgb(var(--ink))}
+#gate [hidden]{display:none}
+#gate small{display:block;margin-top:1.1em;font-size:.88em;opacity:.78}
+@media (max-height:500px){#gate[data-why=touch]{--low:calc(var(--u)*21)}#gate p{font-size:1.5em}}
+@media (max-aspect-ratio:4/5){#gate{--u:clamp(16px,2.5vmin,21px)}#gate img{object-position:24% 26%}#gate picture::after{background:linear-gradient(transparent 64%,rgb(var(--ink)/.6) 80%)}#gate h1{font-size:clamp(50px,17vw,116px)}#gate button{width:min(100%,calc(var(--u)*22))}}
+/* the loading list: the whole on the line of the main action, a part on every line below it */
+#ui[data-page=start] .rows.start{position:relative;inset:auto}
+#ui[data-state=loading] .rows .lead{background:none}
+/* the picture behind it lies exactly where the live view will be; a larger copy fills the edges it leaves open. Then it fades into the live view */
+#ui .poster{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .8s}
+#ui .poster.in{opacity:1}
+#ui .poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#ui .poster img+img{inset:auto;left:50%;top:50%;width:calc(var(--k)*100%);height:auto;aspect-ratio:1.6;translate:-50% -50%;-webkit-mask:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent),linear-gradient(transparent,#000 5%,#000 95%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+#ui[data-state=loading] .deep,#ui[data-state=error] .poster~.deep{opacity:0}
+#ui[data-state=start] .rows.start :is(em,span){transition:opacity .45s .12s}
+#ui .boot{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:none;visibility:hidden;transition:visibility 0s .6s}
+#ui[data-state=loading] .boot{visibility:inherit;transition:none}
+#ui[data-state=error] .boot{display:none}
+#ui .boot p{position:relative;display:flex;align-items:baseline;font-size:1.9em;font-weight:300;letter-spacing:-.02em;line-height:1.15;padding:.24em 0 .3em;margin-bottom:.3em}
+#ui .boot b{font-weight:300;letter-spacing:-.045em;line-height:inherit}
+#ui .boot small{margin-left:auto;font-size:.5264em;font-weight:400;letter-spacing:0;opacity:.78}
+#ui .boot ul{flex:1;display:grid;grid:repeat(4,1fr)/auto-flow 1fr;column-gap:1.7em;list-style:none}
+#ui .boot li{position:relative;display:flex;align-items:center;transition:color .4s;color:rgba(255,246,236,.55)}
+#ui .boot li.on{color:#fff6ec}
+#ui .boot li.done{color:rgba(255,246,236,.78)}
+#ui .boot :is(p,li)::after,#ui .boot i{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:rgba(255,246,236,.16)}
+#ui .boot i{z-index:1;background:rgba(255,246,236,.62);transform:scaleX(0);transform-origin:0 0;transition:transform .3s linear}
+#ui .boot p i{height:1.5px;background:var(--glow)}#ui .boot p::after{height:1.5px}
+#ui:not([data-state=loading]) .boot :is(b,small,ul),#ui:not([data-state=loading]) .boot p::after{opacity:0;transition:opacity .2s}
+#ui .note{grid-area:1/1/2/-1;justify-self:end;align-self:start;position:relative;margin-top:.3em;opacity:0;visibility:hidden}
+#ui .note::before{content:'';position:absolute;z-index:-1;inset:calc(-1*var(--pad) - .3em) calc(-1*var(--pad)) -5em -13em;background:radial-gradient(farthest-side at 100% 0,rgb(var(--ink)/.68),rgb(var(--ink)/.6) 45%,rgb(var(--ink)/.25) 74%,transparent)} /* readable on a bright sky */
+#ui[data-page=start]:not([data-state=error]) .note{opacity:.86;visibility:inherit}
+@media (max-height:600px){#ui .boot p{padding:.14em 0 .2em}}

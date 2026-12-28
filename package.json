@@ -1,0 +1,10 @@
+{
+  "name": "last-light",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node tests/pace/check.mjs && node tests/run/map.mjs && node tests/run/check.mjs && node tests/run/country.mjs && node tests/run/records.mjs && node tests/run/gate.mjs && node tests/run/look.mjs && node --expose-gc tests/physics/run.mjs && node tests/physics/realroad.mjs && node tests/audio/check.mjs"
+  }
+}

@@ -1,0 +1,20 @@
+// Stand-ins used only while a real module is missing.
+import { wrap, wrapDelta, quat } from './math.js';
+export class FallbackRoad { constructor() { this.length = 8192; }
+  _x(z) { return 4096 + 30 * Math.sin(z / 81.487) + 60 * Math.sin(z / 325.95); }
+  sample(s, o = {}) { s = ((s % 8192) + 8192) % 8192; const z = wrap(-s), h = 0.5, x = this._x(z), dx = (this._x(z - h) - this._x(z + h)) / (2 * h), ddx = (this._x(z - 2) - 2 * x + this._x(z + 2)) / 4, l = Math.hypot(dx, 1); Object.assign(o, { x, y: 100, z, tx: dx / l, ty: 0, tz: -1 / l, rx: 1 / l, rz: dx / l, yaw: Math.atan2(-dx, 1), curvature: -ddx / l ** 3, grade: 0, bank: 0, wl: 3.6, wr: 3.6 }); o.left = { d: -5.5, type: 'rail' }; o.right = { d: 5.5, type: 'rail' }; return o; }
+  project(x, z) { const s = (8192 - wrap(z)) % 8192, p = this.sample(s); return { s, d: wrapDelta(x - p.x) * p.rx + wrapDelta(z - p.z) * p.rz }; }
+  surface(s, d, o = {}) { return Object.assign(o, { y: 100, nx: 0, ny: 1, nz: 0, kind: Math.abs(d) < 3.6 ? 'asphalt' : 'gravel', water: 0.6, rough: 0.002 }); }
+  ahead(s, dist, n) { const a = new Float32Array(n * 3), p = this.sample(s); for (let i = 0; i < n; i++) { const q = this.sample(s + dist * i / (n - 1)); a[i * 3] = wrapDelta(q.x - p.x); a[i * 3 + 1] = wrapDelta(q.z - p.z); a[i * 3 + 2] = q.curvature; } return a; } }
+export class FallbackCar { constructor(road) { this.road = road; this.state = { t: 0, wheels: [0, 1, 2, 3].map(i => ({ x: i & 1 ? .79 : -.79, y: .33, z: i < 2 ? -1.406 : 1.406, spin: 0, omega: 0, steer: 0, susp: 0, load: 4000, slipRatio: 0, slipAngle: 0, slipSpeed: 0, kind: 'asphalt', water: .5, hydro: 0 })), impacts: [], drift: { active: false, angle: 0, time: 0, points: 0, combo: 1, best: 0 } }; this.reset(0); }
+  reset(s) { Object.assign(this.state, { s, d: 1.7, speed: 0, gear: 1, rpm: 800, load: 0, boost: 0, slip: 0, steerWheel: 0, throttle: 0, brake: 0, hand: 0, damage: 0, crashed: false, distance: 0, along: 0, alat: 0, yawRate: 0, pitch: 0, roll: 0 }); this.place(); }
+  place() { const S = this.state, p = this.road.sample(S.s, this.p ||= {}); S.x = wrap(p.x + p.rx * S.d); S.z = wrap(p.z + p.rz * S.d); S.y = p.y; S.yaw = p.yaw; S.q = quat.ypr(S.yaw, 0, 0); S.vx = p.tx * S.speed; S.vy = 0; S.vz = p.tz * S.speed; S.steerWheel = p.curvature * 40; }
+  step(dt, i) { const S = this.state; S.t += dt; S.throttle = i.up ? 1 : 0; S.speed = Math.max(0, S.speed + (i.up ? 5 : i.down ? -9 : -.6) * dt); S.s = (S.s + S.speed * dt) % this.road.length; S.distance += S.speed * dt; S.rpm = 900 + (S.speed * 180) % 6000; for (const w of S.wheels) w.spin += S.speed / .33 * dt; this.place(); }
+  takeImpacts() { return []; } }
+export class FallbackGround { constructor(c) { this.c = c; } async init() { this.P = await this.c.pipeline({ label: 'ground', kind: 'ext', cull: 'none', code: `struct V{@builtin(position)p:vec4f,@location(0)r:vec3f};
+@vertex fn vs(@builtin(vertex_index)i:u32)->V{let q=array(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(-1.,1.),vec2f(-1.,1.),vec2f(1.,-1.),vec2f(1.,1.))[i]*3000.;var o:V;o.r=vec3f(q.x,100.-frame.camPos.y,q.y);o.p=clip_of(o.r);return o;}
+@fragment fn fs(v:V)->Out{let w=v.r.xz+frame.camPos.xz;var s:Surface;s.rel=v.r;s.N=vec3f(0.,1.,0.);let k=step(.5,fract((floor(w.x*.5)+floor(w.y*.5))*.5));s.albedo=mix(vec3f(.05),vec3f(.09),k);s.rough=.45;s.f0=vec3f(.04);s.ao=1.;var o:Out;o.color=vec4f(shade(s),1.);o.vel=velocity_of(v.r,v.r+frame.camDelta);return o;}` }); }
+  opaque(p) { p.setPipeline(this.P); p.draw(6); } }
+export class FallbackSky { constructor(c) { this.c = c; } async init() { this.P = await this.c.pipeline({ label: 'fsky', kind: 'ext', cull: 'none', depthCompare: 'equal', depthWrite: false, code: `struct V{@builtin(position)p:vec4f,@location(0)uv:vec2f};@vertex fn vs(@builtin(vertex_index)i:u32)->V{let q=vec2f(f32((i<<1u)&2u),f32(i&2u));var o:V;o.p=vec4f(q*2.-1.,0.,1.);o.uv=vec2f(q.x,1.-q.y);return o;}
+@fragment fn fs(v:V)->Out{let d=dir_from_uv(v.uv);var o:Out;let c=dot(d,frame.sunDir);o.color=vec4f(sky_radiance(d)+frame.sunColor*60.*smoothstep(.99995,.99999,c),1.);o.vel=velocity_of(d*1e5,d*1e5);return o;}` }); }
+  sky(p) { p.setPipeline(this.P); p.draw(3); } }

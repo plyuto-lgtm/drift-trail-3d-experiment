@@ -1,0 +1,16 @@
+// The film (src/post.js): with nothing set on top the numbers for the shaders are those of the look alone, to the last bit; every trait moves only its own.
+globalThis.GPUTextureUsage = globalThis.GPUBufferUsage = {}; import { LOOKS, LENSES } from '../../src/look.js'; const { default: Post } = await import('../../src/post.js');
+let bad = 0; const ok = (what, v, x = '') => { console.log((v ? 'ok   ' : 'FAIL ') + what, v ? '' : x); if (!v) bad++; };
+const tuned = s => ({ con: 1, bri: 1, vig: 1, noise: 1, flare: 1, ...s });
+/* the numbers one frame writes, without a graphics chip: every call of the encoder is answered by nothing */
+const no = new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : no, apply: () => no });
+const frame = (lens, blue, tune, look) => { const got = {}, c = { cw: 2974, ch: 2540, w: 2260, h: 1930, rtGen: 1, time: () => ({}), g0: () => 0, queue: { writeBuffer: (b, o, d) => { got[b] = Float32Array.from(d); } } }, p = new Post(c);
+  Object.assign(p, { gen: 1, W: 2974, Wf: 2974, Hf: 2540, lens, look, u: 'u', k: 'k', x: 'x', ud: new Float32Array(16), kd: new Float32Array(40), glow() { }, old: null, lensOf: () => 0 }); for (const k of ['pv', 'hv', 'gT', 'hist', 'ln', 'tv', 'gHf']) p[k] = [0, 0, 0]; if (tune) p.tune = tune; p.was = p.up_({ aa: 'auto' }); p.bend = p.L.fish || 0;
+  const g = { camWorld: [0, 0, 0], dt: 1 / 60, frame: 7, aa: 'auto', quality: 'auto', sky: { blue }, wx: { snow: 0 }, camera: { hfov: 1.5 }, state: { speed: 20 }, cabGI: false }; c.game = g; p.render(no, 0, g); return got; };
+const f = Math.fround, same = (a, b) => a.length === b.length && a.every((v, i) => Object.is(v, b[i])), diff = (a, b) => [...a].flatMap((v, i) => Object.is(v, b[i]) ? [] : [i]).join();
+for (const lens of Object.keys(LENSES)) for (const blue of [0, .37, 1]) { const L = { ...LOOKS.play, ...LENSES[lens] }, a = frame(lens, blue, null), b = frame(lens, blue, tuned({})), n = `${lens}, blue ${blue}`;
+  ok(`${n}: normal is the look itself, to the bit`, same(a.k, b.k) && same(a.u, b.u) && a.u[2] === f(L.expo * (1 + 1.10 * blue)) && a.k[8] === f(L.grain) && a.k[12] === f(L.vig) && a.k[16] === f(L.con[0] + .24 * blue) && a.k[17] === f(L.con[1] + .192 * blue) && a.k[31] === f(L.black) && a.k[36] === f(L.lift), [a.u[2], ...a.k].join());
+  for (const [k, want] of [['con', ['', '16,17']], ['bri', ['2', '']], ['vig', ['', '12']], ['noise', ['', '8,31']], ['flare', ['', '']]]) { const c = frame(lens, blue, tuned({ [k]: 1.3 })), got = [diff(a.u, c.u), diff(a.k, c.k)]; ok(`${n}: ${k} moves only its own`, got.join('|') === want.join('|') && c.x[0] === f(k === 'flare' ? 1.3 : 1), got.join('|')); } }
+{ const a = frame('wide', 0, tuned({ noise: 0, vig: 0 })); ok('noise 0 and vignette 0: none', a.k[8] === 0 && a.k[31] === 0 && a.k[12] === 0); }
+{ const L = LOOKS.play, a = frame('wide', 0, tuned({ con: 1.08, bri: .94, vig: 1.2, noise: .6 })), near = (x, y) => Math.abs(x - y) < 1e-6; ok('how the numbers go into the look', near(a.k[16], L.con[0] * 1.08) && near(a.u[2], L.expo * .94) && near(a.k[12], L.vig * 1.44) && near(a.k[8], L.grain * .6) && near(a.k[31], L.black * .6)); }
+if (bad) process.exit(1); console.log('look: all checks passed');
