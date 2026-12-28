@@ -10,8 +10,7 @@ export function decide(f) {
   if (f.touch > 0 && (!f.fine || f.coarse && f.side < 600)) return 'touch'; // a phone with a pen has a fine pointer as well, but the screen of a phone
   const more = f.was === 'small' ? LIMIT.more : 0; return f.w < LIMIT.w + more || f.h < LIMIT.h + more ? 'small' : '';
 }
-/* Chrome, Edge, Opera and the like. CriOS is Safari inside, but nobody in Chrome has to be told about Chrome. */
-export const chromium = (n = navigator) => n.userAgentData?.brands?.length ? n.userAgentData.brands.some(b => b.brand === 'Chromium') : /Chrom(e|ium)\/|CriOS\//.test(n.userAgent || '');
+export { chromium } from './config.js';
 
 /* ---- the screen: the picture, the title of the start page, a line or two and, on a phone, the way to a computer ---- */
 const TEXT = { country: ['Not available in your country.'], touch: ['Made for a keyboard.', 'Open it on a computer.'], small: ['Make the window larger.'] }, at = f => new URL('../assets/' + f, import.meta.url).href;

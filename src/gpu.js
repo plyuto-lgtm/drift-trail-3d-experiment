@@ -1,4 +1,5 @@
 import { COMMON } from './wgsl/common.js';
+import { chromium } from './config.js';
 const G0_TEX = ['shadowTex','cabinShadowTex','skyPano','envCube','fogVol','noiseTex','shadowH']; // bindings 5..11
 export class Ctx {
   static async create(canvas) {
@@ -9,7 +10,7 @@ export class Ctx {
     const want = ['timestamp-query','float32-filterable','rg11b10ufloat-renderable','shader-f16','texture-compression-bc','indirect-first-instance','subgroups'];
     const L = adapter.limits, lim = {};
     for (const [k, v] of Object.entries({ maxSampledTexturesPerShaderStage: 32, maxColorAttachmentBytesPerSample: 64, maxStorageBuffersPerShaderStage: 10, maxBufferSize: 1 << 29, maxStorageBufferBindingSize: 1 << 29, maxTextureDimension2D: 8192, maxStorageTexturesPerShaderStage: 8, maxComputeInvocationsPerWorkgroup: 256 })) if (L[k] !== undefined) lim[k] = Math.min(v, L[k]);
-    const d = c.device = await adapter.requestDevice({ requiredFeatures: want.filter(f => adapter.features.has(f)), requiredLimits: lim });
+    const d = c.device = await adapter.requestDevice({ requiredFeatures: want.filter(f => adapter.features.has(f) && (f !== 'timestamp-query' || chromium())) /* Safari's timers can keep the queue waiting for ever; without them the pace is judged from encoding to done */, requiredLimits: lim });
     d.addEventListener('uncapturederror', e => { if ((c.errs = (c.errs || 0) + 1) < 12) console.error('GPU: ' + e.error.message.slice(0, 900)); });
     d.lost.then(i => { c.lost = true; console.error('device lost ' + i.reason + ' ' + i.message); c.onlost?.(i); });
     c.queue = d.queue; c.format = navigator.gpu.getPreferredCanvasFormat();
@@ -18,6 +19,8 @@ export class Ctx {
     c.#samplers(); c.#layout(); c.#defaults(); c.#timer();
     return c;
   }
+  /* When all that was submitted is drawn. Safari does not always say so: then it is called done after a while, and the next one is asked again. False: it never came. */
+  done(ms = 4000) { let w; return Promise.race([this.queue.onSubmittedWorkDone().then(() => true, () => false), new Promise(r => { w = setTimeout(r, ms, false); })]).then(v => { clearTimeout(w); if (!v) this.late = (this.late || 0) + 1; return v; }); }
   #samplers() { const d = this.device;
     this.sRep = d.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 });
     this.sClamp = d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
