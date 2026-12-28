@@ -1,4 +1,4 @@
-// The records of the driving game Last Light: one Durable Object with a small SQLite table, for everybody.
+// The records of the driving game Sundown Slide: one Durable Object with a small SQLite table, for everybody.
 // The page asks for a ticket when a lap begins and hands it back with the result, so no lap can be faster than the time that has gone by.
 // Names, countries and laps are kept. Addresses are only counted in memory, to stop floods.
 // The source is server/laps.js in the game's repository; tests/run/server.mjs checks it.

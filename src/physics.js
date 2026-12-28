@@ -1,4 +1,4 @@
-// LAST LIGHT — vehicle dynamics. Pure JS, no DOM, deterministic, no allocation per step.
+// SUNDOWN SLIDE — vehicle dynamics. Pure JS, no DOM, deterministic, no allocation per step.
 // Body frame: X right, Y up, Z back (forward = -Z). Body forces are summed in the body frame.
 // state.slip: + = nose left of the direction of travel. alat: + right, along: + forward, avert: + up (m/s2, 22 ms low-pass).
 // Front-engined RWD coupe: rigid body + 4 unsprung masses + 4 wheel spins + engine behind a DCT clutch.

@@ -1,4 +1,4 @@
-// LAST LIGHT sound: the whole DSP and mix. Importable anywhere (no AudioContext needed);
+// SUNDOWN SLIDE sound: the whole DSP and mix. Importable anywhere (no AudioContext needed);
 // registers the 'll-sound' processor only inside an AudioWorklet.
 //
 // Sources write into six buses; a partitioned convolution turns them into what the driver hears:

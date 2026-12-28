@@ -1,4 +1,4 @@
-# Last Light
+# Sundown Slide
 
 A first-person driving game that runs in the browser: a rear-wheel-drive coupé drifting on a wet mountain road at sunset. One lap of 13.7 km, written in raw WebGPU with no engine, no libraries and no build step.
 

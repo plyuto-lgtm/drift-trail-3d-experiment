@@ -1,4 +1,4 @@
-// LAST LIGHT cabin: baked window-light transfer + live sun, original "LL" interior.
+// SUNDOWN SLIDE cabin: baked window-light transfer + live sun, original interior.
 import { COCKPIT_WGSL, COCKPIT_CS } from './wgsl/cockpit.js';
 import { dialAtlas, iconAtlas, Display, PANEL, speedAngle } from './cockpit-dials.js';
 import { mat4, quat, wrapDelta } from './math.js';

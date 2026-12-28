@@ -1,4 +1,4 @@
-// LAST LIGHT sound front end: turns car state into parameters and events for the 'll-sound' worklet.
+// SUNDOWN SLIDE sound front end: turns car state into parameters and events for the 'll-sound' worklet.
 //   const audio = new Audio(); await audio.init(); audio.resume();  (resume from a key press; the first one starts the engine)
 //   audio.update(car.state, dt, extra) every frame, also while paused.
 // extra (all optional): { impacts:[], wiper:0..1 sweep position, rain:0..1, storm:0..1 cloudburst, fog:0..1 thickness,

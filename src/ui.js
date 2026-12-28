@@ -1,4 +1,4 @@
-// Last Light interface: one menu for start, pause, handling, settings, map and finish, and the display while driving. DOM + one small 2D canvas for the map.
+// Sundown Slide interface: one menu for start, pause, handling, settings, map and finish, and the display while driving. DOM + one small 2D canvas for the map.
 // The map and the bend arrow come from nav.js, like the picture on the centre screen; what counts is in run.js. Reads game.state / game.road; writes game.paused, game.quality, game.aa, the sound, car.reset() and, behind the finish, the keys.
 import { bendArrow, bends, metres, nextBend, strip } from './nav.js';
 import { KINDS, LAP, stretches } from './regions.js';
@@ -25,7 +25,7 @@ const drive = m => Object.fromEntries(AIDS.map((k, i) => [k, MODES[m][i]])), mod
 
 // every page of the menu: its title and its rows [action, label]. The last row stands at the same place on all of them; the first one is the main action where there is one
 const PAGES = {
-  start: ['Last Light', [['drive', 'Drive'], ['map', 'Map'], ['rec', 'Records'], ['set', 'Settings']]],
+  start: ['Sundown Slide', [['drive', 'Drive'], ['map', 'Map'], ['rec', 'Records'], ['set', 'Settings']]],
   pause: ['Paused', [['resume', 'Resume'], ['restart', 'Restart'], ['map', 'Map'], ['rec', 'Records'], ['set', 'Settings']]],
   aids: ['Handling', [['mode', 'Mode'], ...AIDS.map((k, i) => ['aid', ['Steering', 'Speed', 'Drift', 'ABS', 'Traction'][i], k]), ['back', 'Back']]],
   set: ['Settings', [['aids', 'Handling'], ['sound', 'Sound'], ['quality', 'Quality'], ['aa', 'Anti-aliasing'], ['lens', 'Lens'], ['view', 'View'], ['back', 'Back']]],

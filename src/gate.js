@@ -17,7 +17,7 @@ export const chromium = (n = navigator) => n.userAgentData?.brands?.length ? n.u
 const TEXT = { country: ['Not available in your country.'], touch: ['Made for a keyboard.', 'Open it on a computer.'], small: ['Make the window larger.'] }, at = f => new URL('../assets/' + f, import.meta.url).href;
 export const POSTER = at('poster.webp'); // also behind the loading list
 export function screen(why) { const e = D.createElement('div'); e.id = 'gate'; e.dataset.why = why; e.setAttribute('role', 'dialog'); e.setAttribute('aria-labelledby', 'll-gate');
-  e.innerHTML = `<picture><source media="(max-aspect-ratio:4/5)" srcset="${at('poster-tall.webp')}"><img src="${POSTER}" alt="" fetchpriority="high"></picture><h1 id="ll-gate">Last Light</h1>
+  e.innerHTML = `<picture><source media="(max-aspect-ratio:4/5)" srcset="${at('poster-tall.webp')}"><img src="${POSTER}" alt="" fetchpriority="high"></picture><h1 id="ll-gate">Sundown Slide</h1>
 <div><p>${TEXT[why].map(t => `<span>${t}</span>`).join(' ')}</p>${why === 'touch' ? `<button aria-live="polite">Copy link</button><output hidden>${LINK.replace(/[^/]+$/, '<wbr>$&')}</output><small>Best in Chrome</small>` : ''}</div>`;
   const b = e.querySelector('button'); if (b) b.onclick = () => copy(b, e.querySelector('output')); return e; }
 /* The frame around the page can forbid the clipboard. Then the old way, with the address selected; where that is refused too, the address stays to be copied by hand. */
