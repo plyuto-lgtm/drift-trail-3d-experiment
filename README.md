@@ -2,9 +2,7 @@
 
 A first-person driving game that runs in the browser: a rear-wheel-drive coupé drifting on a wet mountain road at sunset. One lap of 13.7 km, written in raw WebGPU with no engine, no libraries and no build step.
 
-**Play:** [plyuto.design/lab/sundown-slide](https://plyuto.design/lab/sundown-slide)
-
-**Runs on:** the [plyuto-design](https://github.com/plyuto-lgtm/plyuto-design) website, as a finished build in `public/lab/sundown-slide/`. `tools/site.sh` puts it there.
+**Play:** [lab.plyuto.design/sundown-slide](https://lab.plyuto.design/sundown-slide)
 
 ![A snowy summit in the evening sun](docs/screenshots/summit.jpg)
 
@@ -60,9 +58,9 @@ Open http://localhost:8080. Opening `index.html` as a file doesn't work, because
 
 - `src/`: the game. `gate.js` decides who can play, `boot.js` starts it, `main.js` is the frame loop, `gpu.js` the WebGPU core. Shared shaders are in `src/wgsl/`.
 - `assets/`: textures, landscape, cabin, plants and sound. Sources and licences are in [`assets/CREDITS.md`](assets/CREDITS.md).
-- `tools/`: scripts that made the assets, test renders, and `site.sh`. Some expect a Linux machine and working files in `/tmp`.
+- `tools/`: scripts that made the assets, test renders, and `build.mjs`. Some expect a Linux machine and working files in `/tmp`.
 - `tests/`: physics, sound, pacing and interface checks.
-- `server/laps.js`: the records of all players. The website runs it in its worker; without it every browser keeps its own.
+- `server/`: the game's server on Cloudflare. `index.js` answers the address, `laps.js` keeps the records of all players.
 - `docs/architecture.md`: units, axes and module interfaces.
 
 ## Where to tune
@@ -78,8 +76,10 @@ Open http://localhost:8080. Opening `index.html` as a file doesn't work, because
 ## Test and release
 
 ```bash
-npm test                            # about 3 minutes
-tools/site.sh ../plyuto-design      # copies the committed game into the website
+npm test          # about 3 minutes
+npm run build     # the game as it is served, in dist/
 ```
 
-`site.sh` needs the npm package `@fontsource-variable/inter`, unpacked in `/tmp/inter/package` or at the path in `INTER`. After changing anything in `assets/`, run `python3 tools/sizes.py`: the loading screen counts those bytes.
+A push to `main` goes live on [lab.plyuto.design/sundown-slide](https://lab.plyuto.design/sundown-slide): Cloudflare runs `npx wrangler deploy`, which builds first. The address, the server and the records are described in `wrangler.jsonc`. It doesn't depend on the portfolio site.
+
+After changing anything in `assets/`, run `python3 tools/sizes.py`: the loading screen counts those bytes.

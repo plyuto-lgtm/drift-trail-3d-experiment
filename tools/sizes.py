@@ -10,7 +10,7 @@ PARTS = {
  'forest': ['geo/kinds.webp', 'veg/*', 'tex/bark_*'],                                               # trees.js
  'cabin': ['cabin/*', 'tex/leather_*', 'tex/suede_*'],                                              # cockpit.js
  'sound': ['audio/*'] }                                                                             # audio.js
-LATER = ['CREDITS.md', 'flags.webp', 'poster*.webp', 'tex/needles_*', 'tex/sunset_ref.webp']        # not loaded at the start, or not at all
+LATER = ['cover.jpg', 'favicon.png', 'CREDITS.md', 'flags.webp', 'poster*.webp', 'tex/needles_*', 'tex/sunset_ref.webp']        # not loaded at the start, or not at all
 files = sorted(os.path.relpath(os.path.join(d, f), 'assets') for d, _, F in os.walk('assets') for f in F); hit = lambda f, L: any(fnmatch.fnmatchcase(f, p) for p in L)
 of = {}
 for f in files:

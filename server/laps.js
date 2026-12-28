@@ -1,14 +1,14 @@
 // The records of the driving game Sundown Slide: one Durable Object with a small SQLite table, for everybody.
 // The page asks for a ticket when a lap begins and hands it back with the result, so no lap can be faster than the time that has gone by.
 // Names, countries and laps are kept. Addresses are only counted in memory, to stop floods.
-// The source is server/laps.js in the game's repository; tests/run/server.mjs checks it.
+// tests/run/server.mjs checks it.
 const PAR = 900;
 const SECOND = 10;
 const MIN_TIME = 240;
 const MAX_DRIFT = 60000;
 const ROWS = 20;
 const KEEP = 12 * 3600e3;
-const BLOCKED = new Set(['RU', 'BY', 'IR']);
+export const BLOCKED = new Set(['RU', 'BY', 'IR']);
 
 const json = (body, status = 200) =>
 	new Response(JSON.stringify(body), {

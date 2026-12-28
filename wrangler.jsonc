@@ -1,0 +1,17 @@
+{
+	"name": "sundown-slide",
+	"main": "server/index.js",
+	"compatibility_date": "2026-10-01",
+	// The address is made by the first deploy
+	"routes": [{ "pattern": "lab.plyuto.design", "custom_domain": true }],
+	"build": { "command": "npm run build" },
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		// The game's files skip the server: they are many, and nothing has to be decided about them
+		"run_worker_first": ["/*", "!/sundown-slide/files/*"]
+	},
+	// The global records, made by the first deploy as well
+	"durable_objects": { "bindings": [{ "name": "LAPS", "class_name": "Laps" }] },
+	"migrations": [{ "tag": "laps-1", "new_sqlite_classes": ["Laps"] }]
+}
