@@ -4,6 +4,8 @@ A first-person driving game that runs in the browser: a rear-wheel-drive coupé 
 
 **Play:** [lab.plyuto.design/sundown-slide](https://lab.plyuto.design/sundown-slide)
 
+[![12 seconds of drifting: snow, fog, lake and sunset](docs/video/preview.webp)](docs/video/sundown-slide.mp4)
+
 ![A snowy summit in the evening sun](docs/screenshots/summit.jpg)
 
 | | |

@@ -1,6 +1,6 @@
 """Steering wheel, shift paddles, column, stalks (round 4, after images 5 and 7). Everything in the wheel frame WF: +Z to the driver, +Y to 12 o'clock, metres.
 Numbers were measured in image 5 rectified to the wheel plane; the hub group sits 11 mm below the axis as in the image, which also frees the dials.
-Own contours: pods end in a plain round nose with key joints concentric to the hub, the trim frame of the lower spoke has a long soft shoulder and a rounded foot, paddles follow his crops."""
+Own contours: pods end in a plain round nose with key joints concentric to the hub, the trim frame of the lower spoke has a long soft shoulder and a rounded foot."""
 from kit import *
 from dash_core import WF,CO
 W='wheel'; YC=.001; RO=.1875; AR,BR=.0160,.0168              # rim: centre height, outer radius, half width and half depth of the section

@@ -5,7 +5,6 @@ const URL_ = 'https://lab.plyuto.design/sundown-slide', NAME = 'sundown-slide', 
 const edit = (f, ...pairs) => { let s = readFileSync(f, 'utf8'); for (const [a, b] of pairs) { if (!s.includes(a)) throw new Error(`${f}: "${a}" is not there`); s = s.replaceAll(a, b); } writeFileSync(f, s); };
 const walk = d => readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(join(T, 'assets/fonts'), { recursive: true }); for (const d of ['src', 'assets']) cpSync(d, join(T, d), { recursive: true });
-for (const f of ['dev', 'devhooks', 'report']) rmSync(join(T, `src/${f}.js`), { force: true });
 for (const n of ['latin', 'latin-ext', 'cyrillic', 'greek']) cpSync(`${FONT}/files/inter-${n}-wght-normal.woff2`, join(T, `assets/fonts/inter-${n}-wght-normal.woff2`)); cpSync(`${FONT}/LICENSE`, join(T, 'assets/fonts/LICENSE'));
 edit(join(T, 'src/ui.css'), ['https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/files/', '../assets/fonts/']); edit(join(T, 'src/config.js'), ["RECORDS=''", `RECORDS='/${NAME}/api'`]);
 for (const f of walk(join(T, 'src'))) if (/jsdelivr|cdn\./.test(readFileSync(f, 'utf8'))) throw new Error(f + ' loads from another host');
