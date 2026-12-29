@@ -198,7 +198,7 @@ export class UI {
   }
   #aids() { const c = this.game.car; this.game.modeName = modeOf(this.save.drive); if (c?.aids) Object.assign(c.aids, this.save.drive); }
   #act(a, dir, k) {
-    if (a === 'git') return void open(SOURCE, '_blank', 'noopener');
+    if (a === 'git') return void window.open(SOURCE, '_blank', 'noopener');
     const g = this.game, S = this.save, turn = (T, v) => T[(T.indexOf(v) + dir + T.length) % T.length];
     const open = this.root.querySelector('.pick.open'); open?.classList.remove('open'); if (a === 'pick') { const p = this.root.querySelector(`[data-a=pick][data-k=${k}]`).parentElement; if (p !== open) p.classList.add('open'); return; }
     if (a === 'q' || a === 's') { if (a === 'q') S.quality = g.quality = k; else S.aa = g.aa = k; this.#labels(); return this.#persist(); } // beside the frames per second, while driving
