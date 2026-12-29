@@ -74,16 +74,15 @@ def pane(px,off):
     q=CAM; ya,pi,ro=q['yaw'],q['pitch'],q['roll']; fw=A([-np.sin(ya)*np.cos(pi),np.sin(pi),-np.cos(ya)*np.cos(pi)]); rt=nrm(np.cross(fw,[0,1.,0])); up=np.cross(rt,fw); r2=rt*np.cos(ro)+up*np.sin(ro); u2=up*np.cos(ro)-rt*np.sin(ro); t=np.tan(q['hfov']/2); px=A(px,float); e=A(q['eye'])
     d=fw+r2*(px[:,:1]/500-1)*t+u2*(1-px[:,1:]/(q['H']/2))*t*q['H']/1000; g=.18/.37; k=(.70+off-g*(e[1]-.92)+e[0])/(-d[:,0]+g*d[:,1]); return (e+d*k[:,None])[:,[2,1]]
 def even(p,n): p=np.r_[p,p[:1]]; w=np.linalg.norm(np.diff(p,axis=0),axis=1); d=np.unwrap(np.arctan2(np.diff(p[:,1]),np.diff(p[:,0]))); c=np.r_[0,np.cumsum(w+.010*np.r_[0,np.abs(np.diff(d))])]; u=np.linspace(0,c[-1],n,endpoint=False); return np.stack([np.interp(u,c,p[:,i]) for i in (0,1)],1)
-_tri=[(721,540),(721,527),(727,490),(735,440),(744,385),(753,330),(760,296),(763.5,286),(770,283),(785,286.5),(800,295),(820,309),(840,327),(860,351),(880,381),(895,411),(906,442),(914,470),(919,495),(921,515),(918,540),(860,556),(790,556)]
-_spk=[(770,490),(772,470),(776,440),(781,405),(786,380),(790,366),(797,358.5),(808,356.5),(820,358),(832,363.5),(850,375),(865,393),(880,418),(892,440),(900,460),(903,478),(901,488),(893,494),(870,505),(845,514),(820,518),(800,516),(785,510),(775,502)]
-_rib=(((750,246),(737.5,320),(724.5,392),(714.5,460),(711,522)),((756,258),(743.5,330),(731,400),(721.5,462),(715.5,526)))      # the seals between glass and trim
+# triangle and loudspeaker in the plane of the door glass (depth, height); the rear side keeps 7 mm from the trim edge PEC, the long side runs parallel to the windscreen
+_tri=[(-.553,.900),(-.551,.925),(-.541,.955),(-.523,.984),(-.504,1.006),(-.495,1.016),(-.497,1.0215),(-.507,1.020),(-.528,1.011),(-.560,.993),(-.610,.968),(-.660,.941),(-.705,.915),(-.728,.897),(-.700,.882),(-.630,.880),(-.565,.886)]
+_spk=[(-.569,.934),(-.562,.955),(-.548,.974),(-.541,.983),(-.545,.987),(-.554,.984),(-.573,.975),(-.600,.959),(-.628,.944),(-.637,.936),(-.630,.930),(-.600,.928),(-.585,.928),(-.573,.929)]
 def sail():
-    x0=lambda y:side_x(y)-.0095; bend=lambda V:np.stack([x0(V[:,1])-V[:,2]*.9,V[:,1]-V[:,2]*.43,V[:,0]],1); O=even(ring(pane(_tri,-.0095),600,3),84); S=even(ring(pane(_spk,-.0057),600,3),72)
+    x0=lambda y:side_x(y)-.0095; bend=lambda V:np.stack([x0(V[:,1])-V[:,2]*.9,V[:,1]-V[:,2]*.43,V[:,0]],1); O=even(ring(A(_tri),600,3),84); S=even(ring(A(_spk),600,3),72)
     out=lambda V:np.stack([side_x(V[:,1])+.0065+V[:,2]*.9,V[:,1]+V[:,2]*.43,-V[:,0]],1)
     for sg,M in SIDES:
-        for i,r in enumerate(_rib): g=spl(pane(r,-.004),26); g=np.stack([side_x(g[:,1])-.004,g[:,1],g[:,0]],1); tube('sail_rib',g,.0016,'satin' if i else 'rubber',M=M,seg=8)
         plate('sail',O,'satin',.014,[S],bevel=.0042,segs=5,M=M,bend=bend,grid=.014,back=False,crease=60)
-        L=[bend(np.c_[inset(ccw(S),d),np.full(len(S),h)]) for d,h in ((-.0002,-.0004),(.0012,-.0020),(.0016,-.0046))]; L=[xf(M,l) for l in L]; loft('sail_lip',L if sg<0 else L,'satin',crease=50)
-        dome=lambda V:bend(V+np.c_[np.zeros((len(V),2)),-.0042+.0034*np.clip(1-((V[:,0]+.530)/.100)**2-((V[:,1]-.980)/.052)**2,0,1)]); plate('sail_grille',inset(ccw(S),.0012),'grille',.002,bevel=.0003,segs=1,M=M,bend=dome,grid=.012,back=False)
-        q=A([(-.7600,.8700),(-.4800,.8480),(-.4350,.8880),(-.4131,.9418),(-.3860,.9702),(-.3551,1.0069),(-.3273,1.0399),(-.3010,1.0740)])*[-1,1]; plate('sail_out',fillet(q[::-1],[.005,.05,.06,.06,.03,.030,.020,.008],6),'gloss',.006,bevel=.0020,segs=3,part=X,M=M,bend=out,grid=.02)
+        L=[bend(np.c_[inset(ccw(S),d),np.full(len(S),h)]) for d,h in ((-.0002,-.0004),(.0012,-.0020),(.0016,-.0046))]; L=[xf(M,l) for l in L]; loft('sail_lip',L if sg>0 else [l[::-1] for l in L],'satin',crease=50)
+        dome=lambda V:bend(V+np.c_[np.zeros((len(V),2)),-.0042+.0034*np.clip(1-((V[:,0]+.588)/.065)**2-((V[:,1]-.957)/.040)**2,0,1)]); plate('sail_grille',inset(ccw(S),.0012),'grille',.002,bevel=.0003,segs=1,M=M,bend=dome,grid=.012,back=False)
+        q=A([(-.7600,.8700),(-.5750,.8480),(-.5600,.8900),(-.5520,.9400),(-.5350,.9720),(-.5120,.9980),(-.4900,1.0160),(-.5200,1.0120)])*[-1,1]; plate('sail_out',fillet(q[::-1],[.005,.003,.05,.05,.05,.05,.01,.010],6),'gloss',.006,bevel=.0020,segs=3,part=X,M=M,bend=out,grid=.02)
 def build(): head(); arm()

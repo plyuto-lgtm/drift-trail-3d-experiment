@@ -6,15 +6,18 @@ import body_seat as bs, body_door as bd_, body_cons as bc
 MIR=np.diag([-1.,1,1,1]); SIDES=((1,None),(-1,MIR))
 def bez(a,b,c,n): t=np.linspace(0,1,n)[:,None]; return (1-t)**2*a+2*t*(1-t)*b+t*t*c
 from scipy.interpolate import PchipInterpolator
-PE=PchipInterpolator([.88,.90,.9787,1.0486,1.09,1.13,1.17,1.21,1.25,1.29,1.32],[-.44,-.425,-.365,-.309,-.270,-.216,-.132,-.034,.066,.160,.23])   # rear edge of the pillar trim, height -> depth: as thick as in m1..m3
-def pillar_rows(n=26,flare=False):
+# rear edge of the pillar trim in the plane of the door glass, (depth, height): up behind the mirror triangle, round into a line parallel to the windscreen, flat into the roof rail
+PEC=spl(A([(-.550,.880),(-.545,.920),(-.533,.955),(-.511,.990),(-.476,1.026),(-.426,1.062),(-.362,1.099),(-.290,1.139),(-.216,1.180),(-.140,1.220),(-.064,1.253),(.012,1.274),(.090,1.2838),(.170,1.2875)]),400)
+PEC[:,0]+=np.interp(PEC[:,1],[.92,.955,1.026,1.099,1.18,1.253,1.274,1.29],[0,.006,.025,.040,.045,.045,.038,.020])   # a bit wider
+PE=PchipInterpolator(PEC[:,1],PEC[:,0])
+def pillar_rows(n=26,flare=False,vs=None):
     "rows of (A,B,C) for the right side: windscreen edge, door-glass edge, outer corner; pillar then roof rail"
     R=[]
-    for v in np.linspace(-.05,1,n):
+    for v in np.linspace(-.05,1,n) if vs is None else vs:
         C=ws(1,v); half=.70-.155*v; A_=ws(1-.040/half,v)+[0,-.0045,.0025]; w=.064+.050*np.exp(-max(v,0)/.12); y=C[1]-.004; B=A([side_x(y)-.0045,y,C[2]+w]); R.append((A_,B,C+[0.004,.004,0]))
-    if flare: # rear edge of the trim: its foot sweeps back over the door frame to the speaker triangle (m1..m3)
+    if flare: # rear edge of the trim: slim, one clean curve from the belt to the roof (F32)
         o=[]
-        for _,B,C in R: y=B[1]; a_,b_=B[2],float(PE(y)); o.append(A([B[0],y,.5*(a_+b_+np.sqrt((a_-b_)**2+.022**2))]))
+        for _,B,C in R: y=B[1]; a_,b_=B[2],float(PE(y)); o.append(A([B[0],y,max(a_+.012,b_)]))
         return o
     A1,B1,C1=R[-1]
     for k in np.linspace(0,1,16)[1:]:
@@ -23,13 +26,13 @@ def pillar_rows(n=26,flare=False):
 def build():
     R=pillar_rows(); pillars(R); pillar_foot(R); roof(); mirror(); bd_.doors(); bc.console(); bs.seats(); rear(); driver(); misc(); shell(R)
 def pillars(R):
-    rows=[]; ga=[];gb=[]; FL=pillar_rows(flare=True)
+    rows=[]; ga=[];gb=[]; vs=np.r_[np.linspace(-.05,.06,5)[:-1],np.linspace(.06,.44,24)[:-1],np.linspace(.44,.80,13),1-.20*(1-np.linspace(0,1,15)[1:])**1.5]; R=pillar_rows(vs=vs); FL=pillar_rows(flare=True,vs=vs)      # closer rows where the edge turns into the roof
     for i,(A_,B0,C) in enumerate(R):
         m=(A_+B0)/2; o=nrm(m-C); mid=m+o*.020; B=FL[i] if i<len(FL) else A([B0[0],B0[1],max(B0[2]+.004,FL[-1][2]+.004*(i-len(FL)+1))]); k=np.linspace(0,1,7)[1:,None]; pu=.013*float(smooth(B0[1],1.045,1.12)); inn=np.concatenate([bez(A_,mid,B0,9),B0+(B-B0)*k-[pu*.9,pu*.43,0]*np.sin(np.pi*k**.8)]); e1=B+(C-B)*.12+[.010,0,0]; e2=C+[.006,.004,.004]; e3=A_+nrm(C-m)*.014+(C-A_)*.1
         rows.append(np.concatenate([inn,bez(B,B*.4+e1*.6,e1,3)[1:],bez(e1,(e1+e2)/2+[.004,0,0],e2,4)[1:],bez(e2,(e2+e3)/2+[0,.003,0],e3,4)[1:]])); ga.append(A_+(C-A_)*.02);gb.append(B+[.0035,0,.001])
     s=Surf(A(rows),cv=True); s.outward(s.P.mean(1,keepdims=True)); mf=lambda U,V,C:np.where(V<14.1,MI['suede'],MI['gloss'])
     for sg,M in SIDES:
-        s.mesh('pillar','suede',M=M,matfn=mf); tube('seal_a',ga,.0030,'rubber',M=M,seg=6); tube('seal_b',gb[2:],.0052,'rubber',M=M,seg=6)
+        s.mesh('pillar','suede',M=M,matfn=mf); tube('seal_a',ga,.0030,'rubber',M=M,seg=6); tube('seal_b',gb,.0052,'rubber',M=M,seg=6)
 def pillar_foot(R):
     "the soft trim of the pillar sweeps out on to the dash top; small speaker panel in the corner of the door window (image 5)"
     from dash_top import TOP; E=spl(A([(.6792,-.7094),(.6711,-.7473),(.6568,-.7898),(.6388,-.8370),(.6221,-.8735),(.6073,-.9011)])[::-1],17); n=len(E); u=np.linspace(0,1,n)[:,None]
