@@ -4,6 +4,7 @@ import { bendArrow, bends, metres, nextBend, strip } from './nav.js';
 import { KINDS, LAP, stretches } from './regions.js';
 import { Run } from './run.js';
 import { NAME, Records, typed } from './records.js';
+import { SOURCE } from './config.js';
 import { country, flag } from './country.js';
 import { Loading } from './loading.js';
 import { ORDER } from './camera.js';
@@ -26,8 +27,8 @@ const drive = m => Object.fromEntries(AIDS.map((k, i) => [k, MODES[m][i]])), mod
 
 // every page of the menu: its title and its rows [action, label]. The last row stands at the same place on all of them; the first one is the main action where there is one
 const PAGES = {
-  start: ['Sundown Slide', [['drive', 'Drive'], ['map', 'Map'], ['rec', 'Records'], ['set', 'Settings']]],
-  pause: ['Paused', [['resume', 'Resume'], ['restart', 'Restart'], ['map', 'Map'], ['rec', 'Records'], ['set', 'Settings']]],
+  start: ['Sundown Slide', [['drive', 'Drive'], ['map', 'Map'], ['rec', 'Records'], ['set', 'Settings'], ['git', 'GitHub']]],
+  pause: ['Paused', [['resume', 'Resume'], ['restart', 'Restart'], ['map', 'Map'], ['rec', 'Records'], ['set', 'Settings'], ['git', 'GitHub']]],
   aids: ['Handling', [['mode', 'Mode'], ...AIDS.map((k, i) => ['aid', ['Steering', 'Speed', 'Drift', 'ABS', 'Traction'][i], k]), ['back', 'Back']]],
   set: ['Settings', [['aids', 'Handling'], ['sound', 'Sound'], ['quality', 'Quality'], ['aa', 'Anti-aliasing'], ['lens', 'Lens'], ['view', 'View'], ['back', 'Back']]],
   map: ['Map', [['back', 'Back']]],
@@ -197,6 +198,7 @@ export class UI {
   }
   #aids() { const c = this.game.car; this.game.modeName = modeOf(this.save.drive); if (c?.aids) Object.assign(c.aids, this.save.drive); }
   #act(a, dir, k) {
+    if (a === 'git') return void open(SOURCE, '_blank', 'noopener');
     const g = this.game, S = this.save, turn = (T, v) => T[(T.indexOf(v) + dir + T.length) % T.length];
     const open = this.root.querySelector('.pick.open'); open?.classList.remove('open'); if (a === 'pick') { const p = this.root.querySelector(`[data-a=pick][data-k=${k}]`).parentElement; if (p !== open) p.classList.add('open'); return; }
     if (a === 'q' || a === 's') { if (a === 'q') S.quality = g.quality = k; else S.aa = g.aa = k; this.#labels(); return this.#persist(); } // beside the frames per second, while driving
