@@ -85,3 +85,7 @@ npm run build     # the game as it is served, in dist/
 A push to `main` goes live on [lab.plyuto.design/sundown-slide](https://lab.plyuto.design/sundown-slide): Cloudflare runs `npx wrangler deploy`, which builds first. The address, the server and the records are described in `wrangler.jsonc`. It doesn't depend on the portfolio site.
 
 After changing anything in `assets/`, run `python3 tools/sizes.py`: the loading screen counts those bytes.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). Third-party assets keep their own licences, listed in [`assets/CREDITS.md`](assets/CREDITS.md). The licence gives no rights to the BMW name, logo or design: this is an unofficial fan project, not connected with BMW.
