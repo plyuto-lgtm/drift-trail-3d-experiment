@@ -11,6 +11,7 @@ export class Ctx {
     const L = adapter.limits, lim = {};
     for (const [k, v] of Object.entries({ maxSampledTexturesPerShaderStage: 32, maxColorAttachmentBytesPerSample: 64, maxStorageBuffersPerShaderStage: 10, maxBufferSize: 1 << 29, maxStorageBufferBindingSize: 1 << 29, maxTextureDimension2D: 8192, maxStorageTexturesPerShaderStage: 8, maxComputeInvocationsPerWorkgroup: 256 })) if (L[k] !== undefined) lim[k] = Math.min(v, L[k]);
     const d = c.device = await adapter.requestDevice({ requiredFeatures: want.filter(f => adapter.features.has(f) && (f !== 'timestamp-query' || chromium())) /* Safari's timers can keep the queue waiting for ever; without them the pace is judged from encoding to done */, requiredLimits: lim });
+    if (c.slow) c.line(d);
     d.addEventListener('uncapturederror', e => { if ((c.errs = (c.errs || 0) + 1) < 12) console.error('GPU: ' + e.error.message.slice(0, 900)); });
     d.lost.then(i => { c.lost = true; console.error('device lost ' + i.reason + ' ' + i.message); c.onlost?.(i); });
     c.queue = d.queue; c.format = navigator.gpu.getPreferredCanvasFormat();
@@ -19,8 +20,12 @@ export class Ctx {
     c.#samplers(); c.#layout(); c.#defaults(); c.#timer();
     return c;
   }
-  /* When all that was submitted is drawn. Safari does not always say so: then it is called done after a while, and the next one is asked again. False: it never came. */
-  done(ms = 4000) { let w; return Promise.race([this.queue.onSubmittedWorkDone().then(() => true, () => false), new Promise(r => { w = setTimeout(r, ms, false); })]).then(v => { clearTimeout(w); if (!v) this.late = (this.late || 0) + 1; return v; }); }
+  /* When all that was submitted is drawn. Safari (27.2) compiles shaders on the very thread that gives this answer, so while one is being made nothing is heard: that time does not count. False: it never came; should it come later after all, it is trusted again. */
+  async done(ms = 4000) { const all = this.queue.onSubmittedWorkDone().then(() => { this.deaf = false; return true; }, () => false), t0 = performance.now(); let v = null;
+    while (v === null) { const n = this.made || 0; let w; v = await Promise.race([all, new Promise(r => { w = setTimeout(r, ms, null); })]); clearTimeout(w); if (v === null && (this.lost || performance.now() - t0 > 6e4 || !this.making && n === (this.made || 0))) v = false; }
+    if (!v) this.late = (this.late || 0) + 1; return v; }
+  /* There shaders are made one after the other anyway, but all that are asked for stand in the way of the answers; so the next is asked for when the last is ready. */
+  line(d) { let last = Promise.resolve(); for (const k of ['createRenderPipelineAsync', 'createComputePipelineAsync']) { const f = d[k].bind(d); d[k] = o => { this.making = (this.making || 0) + 1; const p = last.then(() => f(o)); last = p.catch(() => { }).then(() => { this.making--; this.made = (this.made || 0) + 1; }); return p; }; } }
   /* Safari ends all graphics of the page when a piece of work is not done 3 s after it was handed in, and standing in the queue counts. So there the loading hands in one piece, waits until it is done, and only then the next. */
   turn(f) { if (!this.slow) { try { return Promise.resolve(f()); } catch (e) { return Promise.reject(e); } } const p = (this._turn || Promise.resolve()).then(async () => { if (this.lost) throw new Error('lost'); const t = performance.now(), v = f(); if (!this.deaf && !await this.done(4000)) this.deaf = !this.lost; /* it does not tell: waiting would be for nothing */ this.worst = Math.max(this.worst || 0, performance.now() - t); return v; }); this._turn = p.catch(() => { }); return p; }
   #samplers() { const d = this.device;

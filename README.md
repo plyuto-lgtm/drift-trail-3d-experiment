@@ -26,7 +26,7 @@ A first-person driving game that runs in the browser: a rear-wheel-drive coupé 
 
 ## Run it
 
-Needs Node or Python for a local server, and a recent Chrome or Edge on a computer with a keyboard.
+Needs Node or Python for a local server, and a recent Chrome, Edge or Safari on a computer with a keyboard.
 
 ```bash
 npm start        # python3 -m http.server 8080

@@ -1,5 +1,5 @@
 // The door (src/gate.js: who may start) and the figures of the loading list (src/sizes.js, src/load.js)
-import fs from 'node:fs'; import { decide, chromium, LIMIT } from '../../src/gate.js'; import { safari } from '../../src/config.js'; import { blocked } from '../../src/country.js'; import { FILES } from '../../src/sizes.js'; import { Load, PARTS, tap } from '../../src/load.js';
+import fs from 'node:fs'; import { decide, chromium, LIMIT } from '../../src/gate.js'; import { blocked } from '../../src/country.js'; import { FILES } from '../../src/sizes.js'; import { Load, PARTS, tap } from '../../src/load.js';
 let bad = 0, n = 0; const is = (what, got, want) => { n++; if (got !== want) { bad++; console.log('FAIL', what, '-', JSON.stringify(got), 'expected', JSON.stringify(want)); } };
 
 /* ---- who may start ---- */
@@ -18,8 +18,7 @@ for (const [what, f, want] of [
 for (const [z, want] of [['Europe/Moscow', 'country'], ['Asia/Yekaterinburg', 'country'], ['Europe/Minsk', 'country'], ['Asia/Tehran', 'country'], ['Europe/Lisbon', ''], ['Europe/Kyiv', ''], ['UTC', '']]) { globalThis.LL_OPTS = { zone: z }; is(z, decide({ ...pc, closed: blocked() }), want); }
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ';
 for (const [what, nav, want] of [['Chrome', { userAgentData: { brands: [{ brand: 'Not.A/Brand' }, { brand: 'Chromium' }, { brand: 'Google Chrome' }] } }, true], ['Edge by its name', { userAgent: UA + 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36 Edg/144.0' }, true], ['Safari', { userAgent: UA + 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15' }, false], ['Firefox', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:147.0) Gecko/20100101 Firefox/147.0' }, false], ['nothing known', {}, false]]) is(what, chromium(nav), want);
-for (const [what, ua, want] of [['Safari on a Mac', UA + 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15', true], ['Chrome is not Safari', UA + 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36', false], ['Firefox is not Safari', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:147.0) Gecko/20100101 Firefox/147.0', false], ['nothing known is not Safari', '', false]]) is(what, safari({ userAgent: ua }), want);
-is('Safari is sent to Chrome', decide({ ...pc, safari: true }), 'safari'); is('Safari, small window', decide({ ...pc, safari: true, w: 300 }), 'safari'); is('Safari on a phone', decide({ ...phone, safari: true }), 'touch'); is('Safari, closed country', decide({ ...pc, safari: true, closed: true }), 'country');
+is('Safari on a computer may play', decide({ ...pc }), '');
 
 /* ---- the files ---- */
 const root = new URL('../../', import.meta.url), all = Object.entries(FILES).flatMap(([k, o]) => Object.entries(o).map(([f, s]) => [k, f, s])), sum = all.reduce((a, q) => a + q[2], 0);
