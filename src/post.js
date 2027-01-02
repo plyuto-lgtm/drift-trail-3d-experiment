@@ -293,12 +293,12 @@ const FILM = FS + /* wgsl */`
   let w12 = w1 + w2; let a = (o0 - 1.) / s; let b = (o0 + w2 / w12) / s; let d = (o0 + 2.) / s; let k = vec4f(w12.x * w0.y, w0.x * w12.y, w3.x * w12.y, w12.x * w3.y); let kc = w12.x * w12.y;
   let t0 = textureSampleLevel(src, sClamp, b, 0.).rgb; let t1 = textureSampleLevel(src, sClamp, vec2f(b.x, a.y), 0.).rgb; let t2 = textureSampleLevel(src, sClamp, vec2f(a.x, b.y), 0.).rgb; let t3 = textureSampleLevel(src, sClamp, vec2f(d.x, b.y), 0.).rgb; let t4 = textureSampleLevel(src, sClamp, vec2f(b.x, d.y), 0.).rgb;
   var o = clamp((t0 * kc + t1 * k.x + t2 * k.y + t3 * k.z + t4 * k.w) / (kc + k.x + k.y + k.z + k.w), min(min(min(t0, t1), min(t2, t3)), t4), max(max(max(t0, t1), max(t2, t3)), t4)); // never darker than its neighbours: no black specks beside the sun
-  // film grain, blended like a layer in Darken mode: it only ever takes light away, so blacks stay clean
+  // film grain, blended like a layer in Darken mode through a mask of the shadows: full in dark tones, almost nothing from the middle up, so sky and lit road stay clean
   // crystals: random values on a grid of K.c.y pixels (at 1728 wide), so they stay single fine points; ready made in a small picture that lies somewhere else on every frame
   let fr = P.a.w; let off = floor(vec2f(fract(fr * .7548), fract(fr * .5698)) * 512.); let gp = v.p.xy / max(P.b.x / 1728. * K.c.y, 1.) + off; let gi = floor(gp); let g = textureSampleLevel(gr, sRep, (gi + clamp((gp - gi - .5) * 1.6 + .5, vec2f(0.), vec2f(1.)) + .5) / 512., 0.) * vec4f(1., 1., 1., 2.) - vec4f(.5, .5, .5, 1.);
   { let b = K.j.x; if (b != 0.) { let p = vec2f(max(-b, 0.), max(b, 0.)); let w = .195 - p.x; let s = (.195 - p.y) / w; let m = s - .27 * (1. - s); let t = clamp((o - p.x) / w, vec3f(0.), vec3f(1.)); let r = 1. - t; o = select(p.y * (1. + 2. * t) * r * r + w * m * t * r * r + .195 * t * t * (3. - 2. * t) - w * t * t * r, o, o >= vec3f(.195)); } } // the black point (look.js, lift; +-.12 at most), as on a curve with a second point at .195: from there up nothing changes, below it the curve runs smoothly down to the black point. Above 0 it goes up, black becomes grey; below 0 it goes along the bottom, more falls into black
   let lo = dot(o, vec3f(.3, .6, .1)); // mostly below zero: the layer covers the whole frame, not single dots
-  let layer = o * (1. + (vec3f(g.w - .20) + g.xyz * .22) * K.c.x * mix(1.5, .75, smoothstep(.15, .9, lo))); o = min(o, layer);
+  let layer = o * (1. + (vec3f(g.w - .20) + g.xyz * .22) * K.c.x * mix(1.5, .10, smoothstep(.10, .55, lo))); o = min(o, layer);
   o += (g.xyz * .7 + g.w + .10) * K.h.w * (1. - smoothstep(.02, .30, lo)); // in the dark the layer above has nothing to take away: here the grain itself is faintly seen, so black surfaces do not look empty
   let w = hash22(v.p.xy + off); o += (w.x + w.y - 1.) / 255.;
   return vec4f(clamp(o, vec3f(0.), vec3f(1.)), 1.); }
