@@ -137,7 +137,7 @@ export default class Sky {
     const T = c.texture({ label: 'fogMap', size: [K, K], format: 'rgba16float' }); c.queue.writeTexture({ texture: T }, out, { bytesPerRow: K * 8 }, [K, K]); return T.createView();
   }
   #roadStats(game) { const r = game.road, y = []; for (let s = 0; s < r.length; s += 100) y.push(r.sample(s).y); y.sort((a, b) => a - b); this.mistY = y[Math.floor(y.length * 0.12)] - 60; }
-  // Light and shadow that travel over the land with the clouds, part of the sun map (see FOG_MERGE_CS). A strip per frame: one round takes 16 frames, about 4 m of the way of a patch, which has edges of 60 m and more.
+  // Light and shadow that travel over the land with the clouds, part of the sun map (see FOG_MERGE_CS). A strip on every second frame: one round takes 32 frames, about 8 m of the way of a patch, which has edges of 60 m and more.
   #sunMap(e, row, n) { const u = this.suD, b = this.blue || 0, t = this.sunT || 0; u[0] = 1000 * 1.6 * WIND[0] * t % WORLD; u[1] = 1000 * 1.6 * WIND[1] * t % WORLD; u[2] = .30 * (1 - b); /* under the blue sky a pool of sun on a dark mountain is a lamp that wanders about */ u[3] = .30 + .70 * b; u[4] = row; this.ctx.queue.writeBuffer(this.su, 0, u);
     const q = e.beginComputePass({ label: 'sunMap', ...this.ctx.time('fog') }); q.setPipeline(this.P.merge); q.setBindGroup(0, this.gSu); q.dispatchWorkgroups(128, n / 8); q.end(); }
   /* run: how each piece is handed in; without it all at once */ #paintAll(p, run) { const d = this.ctx.device; p.off = [...this.off]; const part = t => { const e = d.createCommandEncoder(), q = e.beginComputePass(); this.#paint(q, p, t, 16); q.end(); d.queue.submit([e.finish()]); }, all = []; for (let t = 0; t < this.tiles; t += 16) if (run) all.push(run(() => part(t))); else part(t); return run && Promise.all(all); }
@@ -164,16 +164,16 @@ export default class Sky {
     const over = D[2] * sst(D[0] - 1.5, D[0] + 1.5, 1.5) * (1 - sst(D[1] - 1.5, D[1] + 1.5, 1.5)), g = 1 - .72 * over; this.dusk = g;  }
   compute(e) {
     const c = this.ctx, Q = this.Q, P = this.P, g0 = c.game.state || {}; const n = this.frame = (this.frame || 0) + 1; const live = !this.soft;
-    const slow = !!c.game.lean; if (live && !(slow && n & 1)) { // clouds: a few tiles per frame, half as many when time is short; the fade follows the painting progress
+    if (live && !(n & 1)) { // clouds: a few tiles on every second frame; the fade follows the painting progress
       const q = e.beginComputePass({ label: 'clouds', ...c.time('clouds') }); this.#paint(q, this.Cp, this.tile, Q.per); q.end(); this.tile += Q.per; this.fade = this.A === this.Bp ? 0 : Math.min(1, this.tile / this.tiles);
     }
-    if (this.jump) { const e1 = c.device.createCommandEncoder(); this.#sunMap(e1, 0, 1024); c.device.queue.submit([e1.finish()]); } this.#sunMap(e, (n % 16) * 64, 64);
-    const strips = live ? 8 : 1, w = Q.comp[0] / strips; this.#uploadPano((n % strips) * w); if (this.jump) { this.jump = false; const b = this.blue || 0;
+    if (this.jump) { const e1 = c.device.createCommandEncoder(); this.#sunMap(e1, 0, 1024); c.device.queue.submit([e1.finish()]); } else if (n & 1) this.#sunMap(e, ((n >> 1) % 16) * 64, 64);
+    const strips = live ? 8 : 1, w = Q.comp[0] / strips; this.#uploadPano(((n >> 1) % strips) * w); if (this.jump) { this.jump = false; const b = this.blue || 0;
       if (Math.abs(this.A.blue - b) > .04 || Math.abs(this.Bp.blue - b) > .04) { const p = this.A; p.blue = b; this.#paintAll(p); this.Bp = p; const q = this.panos.filter(x => x !== p); this.Cp = q[0]; this.spare = q[1]; this.Cp.off = [...this.off]; this.Cp.blue = b; this.tile = 0; this.fade = 0; this.fadeNext = 0; this.#pairs(); } // the sky of another stretch
       this.#uploadPano(0); this.#compose(e, 0, Q.comp[0]); for (let i = 0; i < this.envMips + 2; i++) this.#env(e, i); } // put down somewhere else on the road: the whole sky at once
-    else if (live || n < 3) { this.#compose(e, 0, w); }
+    else if (live ? n & 1 : n < 3) { this.#compose(e, 0, w); } // in turn with the clouds
     if (live && n % 6 === 0) { this.#env(e, this.envStep); this.envStep = (this.envStep + 1) % (this.envMips + 2); }
-    if (live && this.tile >= this.tiles) { const old = this.A; this.A = this.Bp; this.Bp = this.Cp; this.Cp = old === this.A ? this.spare : old; this.Cp.off = [...this.off]; this.Cp.blue = blueAt(((g0.s || 0) + (g0.speed || 0) * (slow ? 11 : 6)) % LAP); this.tile = 0; this.cycle++; this.fadeNext = 1; } // painted for the place where it will be seen; the same for all its tiles, so no tile ever shows an edge
+    if (live && this.tile >= this.tiles) { const old = this.A; this.A = this.Bp; this.Bp = this.Cp; this.Cp = old === this.A ? this.spare : old; this.Cp.off = [...this.off]; this.Cp.blue = blueAt(((g0.s || 0) + (g0.speed || 0) * 11) % LAP); this.tile = 0; this.cycle++; this.fadeNext = 1; } // painted for the place where it will be seen; the same for all its tiles, so no tile ever shows an edge
     const g = c.game, S = g.state, rear = !!(g.mirTex && g.mirDue && S?.q); if (rear) { const k = this.fuD; k[48] = 0; k[56] = 0; k[57] = Q.fog[1]; k.set(mat4.fromQT(quat.conj(quat.mul(S.q, quat.ypr(Math.PI, 0, 0)))), 60); k[76] = RT[0]; k[77] = RT[1]; c.queue.writeBuffer(this.fuR, 0, k); } // the mirrors are drawn next frame
     const f = Q.fog, q = e.beginComputePass({ label: 'fog', ...c.time('fog') }); q.setBindGroup(0, c.g0('fogVol')); q.setPipeline(P.fs); q.setBindGroup(1, this.gFs[this.ping]); q.dispatchWorkgroups(Math.ceil(f[0] / 4), Math.ceil(f[1] / 4), Math.ceil(f[2] / 4));
     q.setPipeline(P.fi); q.setBindGroup(1, this.gFi[this.ping ^ 1]); q.dispatchWorkgroups(Math.ceil(f[0] / 8), Math.ceil(f[1] / 8));

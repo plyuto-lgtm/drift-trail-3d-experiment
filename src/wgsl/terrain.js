@@ -110,6 +110,30 @@ fn stand_0(w: vec2f, f: f32, road: f32) -> f32 {
   let u = w - G.s.xy - WORLD * round((w - G.s.xy) / WORLD); let al = dot(u, G.s.zw); if (al > 40.0 && al < 620.0 && abs(u.x * G.s.w - u.y * G.s.z) < 14.0 + al * 0.07) { return 0.04; }
   let near = 1.0 - smoothstep(52.0, 62.0, road); let a = tvn(w, 116, 5u); let b = tvn(w, 310, 11u); let c = tvn(w, 38, 9u); let q = smoothstep(0.17, 0.60, f + (a - 0.5) * 0.50 + (b - 0.5) * 0.30) * (1.0 - 0.94 * smoothstep(0.63, 0.74, tvn(w, 84, 17u)));
   let g = c * 0.45 + a * 0.55; return max(q * smoothstep(0.0, 0.05, f + near), mix(smoothstep(0.60, 0.72, g) * 0.55, smoothstep(0.41, 0.53, g) * 0.9, near) * smoothstep(0.30, 0.52, b + a * 0.2)); }
+// ---- moss seen close: a soft pile of fibres, not a smooth skin. Only near the eye, two reads (the fibres of the moss photograph again, three times finer, and one of noise)
+const MOSS_NEAR = 12.0; const MOSS_FAR = 25.0; // metres: full, gone
+const MOSS_ROUGH = 1.0; const MOSS_ROUGH_WET = 0.84; // at 1 the sky leaves no rim on it (env_brdf)
+const MOSS_F0 = 0.001; const MOSS_F0_WET = 0.010; // reflectance, dry and rain-wet
+const MOSS_BUMP = 0.75; // slope of the fibres
+const MOSS_GRAIN = 0.30; // light tips, dark roots
+const MOSS_HOLLOW = 0.62; // darkening between the clumps
+const MOSS_VARY = 0.80; // patches of 30 cm, yellow-green to dull blue-green
+const MOSS_FUZZ = 0.20; const MOSS_FUZZ_TINT = vec3f(0.085, 0.100, 0.030); // pale hairs seen along the surface, twice as strong towards the sun
+const MOSS_TRANS = 0.34; const MOSS_TRANS_TINT = vec3f(0.95, 1.15, 0.50); // light through the tips
+const MOSS_TILES = 1.171875; // of the fibre picture a metre: a whole number over 256 m
+// k: how much of the pixel is moss; q, qx, qy: metres on the ground and their screen derivatives. Gives back what to add to the transmitted light, per unit of albedo
+fn moss_soft(k: f32, q: vec2f, qx: vec2f, qy: vec2f, Ua: vec3f, Vn: vec3f, V: vec3f, W: f32, N: ptr<function, vec3f>, alb: ptr<function, vec3f>, ao: ptr<function, f32>, rough: ptr<function, f32>) -> vec3f {
+  let t = textureSampleGrad(arrN, sRep, q.yx * MOSS_TILES, 9, qx.yx * MOSS_TILES, qy.yx * MOSS_TILES); let v = vn4(q * 3.0); // turned over, so it does not lie on the same fibres below
+  *N = normalize(*N + (Ua * (t.y * 2.0 - 1.0) + Vn * (t.x * 2.0 - 1.0)) * (MOSS_BUMP * k));
+  let tip = clamp((t.w - 0.56) * 3.0, -1.0, 1.0); let hol = 1.0 - smoothstep(0.34, 0.62, t.w);
+  *alb *= mix(vec3f(1.0), mix(vec3f(0.78, 0.87, 0.92), vec3f(1.24, 1.14, 0.66), smoothstep(0.32, 0.68, v.r)), MOSS_VARY * k) * (1.0 + MOSS_GRAIN * k * tip) * (1.0 - 0.5 * MOSS_HOLLOW * k * hol);
+  *ao *= 1.0 - MOSS_HOLLOW * k * hol;
+  *alb *= mix(vec3f(1.0), vec3f(0.70, 0.80, 0.56), k); // a deep cushion swallows light: it never turns pale in the sun
+  let e = 1.0 - sat(dot(*N, V)); let fw = sat(dot(-V, frame.sunDir));
+  *alb += MOSS_FUZZ_TINT * (MOSS_FUZZ * k * e * e * e * (1.0 + fw * fw) * (1.0 + 0.6 * tip) * (1.0 - 0.6 * W));
+  *rough = mix(*rough, mix(MOSS_ROUGH, MOSS_ROUGH_WET, W), k);
+  return MOSS_TRANS_TINT * (MOSS_TRANS * k * (1.0 - 0.7 * hol));
+}
 struct GIn { rel: vec3f, N: vec3f, stand: f32, litter: f32, rock: f32, scree: f32, grass: f32, forest: f32, snow: f32, wet: f32, gravel: f32, cut: f32, dist: f32, road: f32 };
 fn meadow(m: vec4f, a: f32, b: f32, wet: f32) -> vec3f { // late autumn: bleached straw, rusty dwarf shrubs, olive juniper and moss
   let h = sat((m.r - 0.5) * 1.5 + (a - 0.5) * 1.6 + 0.42); let o = sat((m.g - 0.5) * 1.3 + (b - 0.5) * 1.8 + wet * 0.6 + 0.22); let c = mix(mix(C_STRAW, C_HEATH, smoothstep(0.35, 0.75, h)), C_OLIVE, smoothstep(0.40, 0.85, o) * 0.85); if (GOLD > 0.0) { return mix(c, mix(vec3f(0.150, 0.078, 0.024), vec3f(0.205, 0.140, 0.052), h), GOLD * 0.62 * smoothstep(0.15, 0.6, a * 0.6 + b * 0.5)); } return c; }
@@ -159,9 +183,12 @@ fn moor_shade(g: GIn, px: vec3f, py: vec3f) -> Surface {
   let W = sat(frame.wet * 0.75 + g.wet * 0.35) * (1.0 - sn); alb *= mix(1.0, 0.56, W * (1.0 - 0.45 * veg)); rough = mix(rough, mix(0.60, 0.44, ro), W * (1.0 - 0.75 * veg)); rough = max(rough, 0.36 + 0.24 * smoothstep(50.0, 400.0, d));
   { let q = max(stone, rk) * smoothstep(6.0, 30.0, d); rough = mix(rough, max(rough, 0.72), q); N = normalize(mix(N, g.N, 0.45 * q * (1.0 - rk))); } // flat wet stones on a slope would all mirror the sky at once
   let film = (1.0 - smoothstep(0.13, 0.19, L.k)) * (1.0 - ro) * (1.0 - smoothstep(0.17, 0.25, L.h)) * smoothstep(0.93, 0.975, g.N.y) * sat(g.wet * 1.4 + frame.wet * 0.5 - 0.35) * (1.0 - sn) * (1.0 - sat(g.gravel * 4.0)) * step(abs(LIT - 1.0), 0.01); alb *= 1.0 - 0.6 * film; rough = mix(rough, 0.10, film); N = normalize(mix(N, vec3f(0.0, 1.0, 0.0), film * 0.94)); // black water between the tussocks
+  // the moss itself (L.k about .25; creases and pools a little lower): not under stones, snow, water or painted grass
+  var f0 = mix(mix(0.012, 0.030, ro), 0.03, sn); var mt = vec3f(0.0); let mk = smoothstep(0.09, 0.16, L.k) * (1.0 - smoothstep(0.30, 0.42, L.k)) * (1.0 - ro) * (1.0 - sn) * (1.0 - film) * (1.0 - gg) * (1.0 - sat(g.gravel * 3.0)) * (1.0 - smoothstep(MOSS_NEAR, MOSS_FAR, d));
+  if (mk > 0.01) { mt = moss_soft(mk, q0, Qx, Qy, Ua, Vn, V, W, &N, &alb, &ao, &rough); f0 = mix(f0, mix(MOSS_F0, MOSS_F0_WET, W), mk); }
   let k = mix(1.0, fold_(), smoothstep(50.0, 240.0, d)); alb *= mix(1.0, k, 0.35); ao = min(ao * k, 1.0) * valley(g.N);
   if (g.road < 7.5) { let far = smoothstep(G.cam.w * 0.94, G.cam.w, d); let e = max(d * 0.0006, 0.3); let as_ = (1.0 - smoothstep(3.7 - e, 3.7 + e, g.road)) * far; alb = mix(alb, vec3f(0.09, 0.082, 0.072), (1.0 - smoothstep(5.2, 7.0, g.road)) * far * 0.7); alb = mix(alb, vec3f(0.032, 0.032, 0.034), as_); rough = mix(rough, 0.24, as_); N = normalize(mix(N, vec3f(0.0, 1.0, 0.0), as_)); }
-  var S: Surface; S.rel = g.rel + vec3f(0.0, d * 0.0016 * smoothstep(420.0, 760.0, d), 0.0); S.N = N; S.albedo = alb; S.rough = rough; S.f0 = vec3f(mix(mix(0.012, 0.030, ro), 0.03, sn)); S.ao = ao; S.trans = alb * veg * mix(0.22, 1.8, smoothstep(0.22, 0.55, L.h)); /* the tips are thin, the gaps are not */ return S;
+  var S: Surface; S.rel = g.rel + vec3f(0.0, d * 0.0016 * smoothstep(420.0, 760.0, d), 0.0); S.N = N; S.albedo = alb; S.rough = rough; S.f0 = vec3f(f0); S.ao = ao; S.trans = alb * (veg * mix(0.22, 1.8, smoothstep(0.22, 0.55, L.h)) + mt); /* the tips are thin, the gaps are not */ return S;
 }
 // ---- hillsides and mountains, from about 100 m (open country) or 500 m on: the form comes from the height map (tools/geo/relief.c), this gives it its skin. Tiles of 82 m and 20 m are laid in turned
 // islands like the near layers, so nothing repeats. Reads: 3 for the place, 2 for the skin, 1 for the beds of the rock (the last two only where the mist lets them through), forest as before
@@ -231,14 +258,14 @@ fn near_shade(g: GIn, px: vec3f, py: vec3f) -> Surface {
   let turf = cutk * smoothstep(0.16, 0.44, ledge * 0.9 + (0.55 - mh) * 1.2 + (m1.r - 0.5) * 0.45 + (m2.b - 0.5) * 0.30 + (mc.b - 0.5) * 0.4 - rill * 0.30); // grass and moss sit on ledges and in cracks
   let rock = max(g.rock * (1.0 - 0.92 * turf), stones * 0.75 * (1.0 - g.gravel)); let scree = max(g.scree, slope * smoothstep(0.50, 0.78, m2.r * 0.6 + m1.b * 0.5 - 0.05 + rill * 0.35 * wild) * 0.8);
   var leaf = 0.0; let solid = rock > 0.80; let gr = max(max(g.grass, 0.62 * sat(1.3 - scree - rock)), turf * g.rock) * (1.0 - g.gravel) * (1.0 - 0.55 * scree); let ff = max(sat(max(g.stand * 1.35, g.forest * 1.2) - 0.22 + (m2.b - 0.5) * 0.7) * (1.0 - g.gravel), g.litter);
-  var alb = C_EARTH; var n = vec2f(0.0); var rough = 0.8; var h = 0.5; var ao = 1.0; var veg = 0.0;
+  var alb = C_EARTH; var n = vec2f(0.0); var rough = 0.8; var h = 0.5; var ao = 1.0; var veg = 0.0; var moss = 0.0;
   if (!solid) { let L = lay(select(4, 9, PEB), q0 / 1.6, qx / 1.6, qy / 1.6, 0.0); alb = L.a.rgb * mix(C_EARTH, C_GRAVEL, sat(g.gravel * 2.0)); n = L.n.xy * select(1.1, 0.45, PEB) /* round stones in a low sun: with full relief every one of them is half black, and that reads as a pattern */; rough = max(L.n.z, 0.8); h = L.n.w; ao = L.a.a;
     if (scree > 0.12) { let B = land(2, vec2f(dot(vec3f(w.x, P.y, w.y), Ua), dot(vec3f(w.x, P.y, w.y), Va)) / LTILE, qx / LTILE, qy / LTILE, m2.g * 6.0 + m1.b * 7.0); let k = sat((scree * 1.5 - 0.62 + (B.h - 0.33) * 1.6 + (mac - 0.5) * 0.7) * 3.0) * (1.0 - g.gravel); alb = mix(alb, B.c * 1.35 * (0.5 + 0.5 * L.a.rgb), k); n = mix(n, B.n + L.n.xy * 0.5, k); rough = mix(rough, 0.76, k); h = mix(h, B.h + 0.2, k); ao = mix(ao, mix(0.45, 1.0, smoothstep(0.12, 0.42, B.h)), k); }
     if (gr > 0.05) { let q = lay(3, q0 / 3.2, qx / 3.2, qy / 3.2, 0.6); let k = sat((gr * 1.7 - 0.30 + (q.n.w - h) * 0.8 + (mac - 0.5) * 0.9) * 2.6);
       let tint = meadow(mc, m2.b * 0.6 + m1.r * 0.4, m2.g * 0.5 + m2.r * 0.5, g.wet + g.forest * 0.5) * (0.72 + 0.56 * m2.r); alb = mix(alb, q.a.rgb * tint, k); n = mix(n, q.n.xy * 1.2, k); rough = mix(rough, 0.85, k); h = mix(h, q.n.w, k); ao = mix(ao, q.a.a, k); veg = k;
     }
     if (ff > 0.05) { let ms = WOOD * smoothstep(0.40, 0.58, m1.b * 0.48 + m2.r * 0.32 + m2.g * 0.20 - 0.16 * GOLD) > ign_t(gPx + 3.0) * 0.96 + 0.02; /* cushions of moss between the needles */ let q = lay(select(5, 6, ms), q0 / 2.56, qx / 2.56, qy / 2.56, 0.5); let k = sat((ff * 1.6 - 0.3 + (q.n.w - h) * 0.6) * 2.8);
-      let fc = select(mix(C_FLOOR, mix(vec3f(0.130, 0.074, 0.026), vec3f(0.230, 0.128, 0.036), WOOD), GOLD * 0.8) * mix(vec3f(1.0), vec3f(0.80, 1.12, 0.72), smoothstep(0.45, 0.75, m2.g)) * (1.0 + (0.20 + 0.8 * GOLD) * WOOD), mix(vec3f(0.112, 0.148, 0.046), vec3f(0.190, 0.186, 0.056), m2.b) * (0.45 + 0.75 * q.a.a), ms); alb = mix(alb, q.a.rgb * fc, k); if (ms) { veg = 0.8; } else { leaf = k * WOOD; } n = mix(n, q.n.xy, k); rough = mix(rough, q.n.z, k); h = mix(h, q.n.w, k); ao = mix(ao, q.a.a, k); veg *= 1.0 - k; } }
+      let fc = select(mix(C_FLOOR, mix(vec3f(0.130, 0.074, 0.026), vec3f(0.230, 0.128, 0.036), WOOD), GOLD * 0.8) * mix(vec3f(1.0), vec3f(0.80, 1.12, 0.72), smoothstep(0.45, 0.75, m2.g)) * (1.0 + (0.20 + 0.8 * GOLD) * WOOD), mix(vec3f(0.112, 0.148, 0.046), vec3f(0.190, 0.186, 0.056), m2.b) * (0.45 + 0.75 * q.a.a), ms); alb = mix(alb, q.a.rgb * fc, k); if (ms) { veg = 0.8; moss = k; } else { leaf = k * WOOD; } n = mix(n, q.n.xy, k); rough = mix(rough, q.n.z, k); h = mix(h, q.n.w, k); ao = mix(ao, q.a.a, k); veg *= 1.0 - k; } }
   let clump = (1.0 - g.gravel) * (1.0 - smoothstep(250.0, 700.0, g.dist) * 0.6); let tuft = smoothstep(0.52, 0.74, m2.r * 0.55 + m2.b * 0.25 + m1.g * 0.25 - 0.02); alb *= mix(1.0, mix(1.15, 0.55, tuft), clump * (0.30 + 0.60 * slope) * (1.0 - 0.6 * ff)) * (1.0 - 0.26 * wild * smoothstep(0.05, 0.5, -rill)); // darker cushions of heather and juniper with bleached grass between
   let detail = 1.0 - 0.6 * smoothstep(60.0, 500.0, g.dist);
   let hum = ((o1.xy - 0.5) * 2.2 + (o2.yx - 0.5) * vec2f(1.6, -1.6)) * (1.0 - g.gravel) * (0.35 + 0.65 * slope); let Ng = normalize(g.N + vec3f(hum.x, 0.0, -hum.y) + mids * (0.25 + 0.75 * rock)); // hummocks, terracettes and rills between the 4 m relief and the grass
@@ -252,8 +279,10 @@ fn near_shade(g: GIn, px: vec3f, py: vec3f) -> Surface {
   if (g.snow > 0.02) { let k = sat((g.snow * 1.5 - 0.3 + (0.5 - h) * 0.35 + (N.y - 0.75) * 0.8) * 3.0) * smoothstep(0.34, 0.62, g.N.y * 0.7 + N.y * 0.3 + (h - 0.5) * 0.30 + (m1.r - 0.5) * 0.12) /* it does not hold on steep rock */; alb = mix(alb, vec3f(0.66, 0.685, 0.72), k); rough = mix(rough, 0.62, k); N = normalize(mix(N, g.N, k * 0.7)); ao = mix(ao, 1.0, k); veg *= 1.0 - k; }
   // rain-wet: darker, glossier; thin gullies and the road verge hold more water
   let W = sat(frame.wet * 0.75 + g.wet * 0.5) * (1.0 - g.snow); alb *= mix(1.0, 0.52, W * (1.0 - 0.45 * veg)); rough = mix(rough, max(rough * 0.62, mix(0.56, 0.42, rk)), W * (1.0 - 0.6 * veg) * (0.55 + 0.45 * sat(1.0 - h * 1.4)));
+  var f0 = mix(mix(0.012, 0.030, max(rk, leaf)), 0.03, g.snow); var mt = vec3f(0.0); let mk = moss * (1.0 - rk) * (1.0 - sat(g.snow * 2.0)) * (1.0 - smoothstep(MOSS_NEAR, MOSS_FAR, g.dist)); // cushions of moss in the woods
+  if (mk > 0.01) { mt = moss_soft(mk, q0, qx, qy, Ua, Vn, -g.rel / g.dist, W, &N, &alb, &ao, &rough); f0 = mix(f0, mix(MOSS_F0, MOSS_F0_WET, W), mk); }
   rough = max(rough, 0.34 + 0.26 * smoothstep(50.0, 400.0, g.dist)); ao *= (0.72 + 0.28 * smoothstep(0.15, 0.6, mac)) * mix(1.0, 0.45 + 0.8 * smoothstep(0.2, 0.7, mh), slope * cutk * (0.4 + 0.6 * rk));
-  var S: Surface; S.rel = g.rel; S.N = N; S.albedo = alb; S.rough = rough; S.f0 = vec3f(mix(mix(0.012, 0.030, max(rk, leaf)), 0.03, g.snow)); S.rough = mix(S.rough, min(S.rough, 0.46), leaf * frame.wet * (1.0 - smoothstep(30.0, 90.0, g.dist))); /* wet needles shine against the light */ S.ao = ao * (1.0 - 0.32 * (1.0 - 0.7 * WOOD) * smoothstep(0.15, 0.7, g.stand)) * mix(0.25 + 0.75 * SKYV, 1.0, 0.5 * WOOD); S.trans = alb * veg * mix(0.25, 1.7, smoothstep(0.35, 0.75, h)); return S;
+  var S: Surface; S.rel = g.rel; S.N = N; S.albedo = alb; S.rough = rough; S.f0 = vec3f(f0); S.rough = mix(S.rough, min(S.rough, 0.46), leaf * frame.wet * (1.0 - smoothstep(30.0, 90.0, g.dist))); /* wet needles shine against the light */ S.ao = ao * (1.0 - 0.32 * (1.0 - 0.7 * WOOD) * smoothstep(0.15, 0.7, g.stand)) * mix(0.25 + 0.75 * SKYV, 1.0, 0.5 * WOOD); S.trans = alb * (veg * mix(0.25, 1.7, smoothstep(0.35, 0.75, h)) + mt); return S;
 }
 fn cut_shade(rel: vec3f, N: vec3f, T: vec3f, B: vec3f, cuv: vec2f, cx: vec2f, cy: vec2f, rk: f32, dep: f32, up: f32, n: vec4f, nn: vec4f, drip: f32) -> Surface { // a road cutting: relief baked by tools/geo/ground.c, one planar projection along the face
   let w = (rel + frame.camPos).xz; let y = rel.y + frame.camPos.y; let d = length(rel); var e = textureSampleGrad(arrN, sRep, cuv, 7, cx, cy); var m = 1.0;
@@ -307,7 +336,7 @@ fn ground_dry(g: GIn, px: vec3f, py: vec3f) -> Surface { // the hand-over is dit
 `;
 export const PATCH_WGSL = /* wgsl */`
 @group(3) @binding(0) var<storage, read> inst: array<vec4f>; // rel x, rel z, size, level
-fn lod_range(l: f32) -> f32 { return select(5.2, 2.8, l < 1.5); } // same numbers in terrain.js
+fn lod_range(l: f32) -> f32 { return select(3.9, 2.8, l < 1.5); } // same numbers in terrain.js
 struct V { @builtin(position) p: vec4f, @location(0) rel: vec3f, @location(1) uv: vec2f, @location(2) st: f32 };
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> V {
   let I = inst[ii]; let g0 = vec2f(f32(vi % 41u), f32(vi / 41u)); let r = I.z * lod_range(I.w); let d0 = length(I.xy + g0 / 40.0 * I.z); let k = sat((d0 / r - 0.70) / 0.27) * select(1.0, 0.0, I.w > 5.5);

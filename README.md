@@ -42,6 +42,8 @@ Open http://localhost:8080. Opening `index.html` as a file doesn't work, because
 | M | Map |
 | Esc | Pause |
 
+Xbox and PlayStation pads work too: left stick steers, RT / R2 gas, LT / L2 brake, A / Cross or RB handbrake, Y / Triangle view, View / Share map, Menu / Options pause, right stick looks around.
+
 ## Technologies
 
 | Part | Made with |
@@ -88,4 +90,4 @@ After changing anything in `assets/`, run `python3 tools/sizes.py`: the loading 
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). Third-party assets keep their own licences, listed in [`assets/CREDITS.md`](assets/CREDITS.md). The licence gives no rights to the BMW name, logo or design: this is an unofficial fan project, not connected with BMW.
+The code is under the [MIT licence with the Commons Clause](LICENSE): use it, change it and share it, but do not sell it. Third-party assets keep their own licences, listed in [`assets/CREDITS.md`](assets/CREDITS.md). The licence gives no rights to the BMW name, logo or design: this is an unofficial fan project, not connected with BMW.

@@ -515,6 +515,11 @@ fn far_sky(dir: vec3f, amb: vec3f, d: f32, lit: f32) -> vec3f { let k = smoothst
   let dim = vec3f(textureDimensions(o)); let fi = u32(frame.frameIndex) % 16u; let j = mix(vec3f(0.0, 0.0, 0.5), vec3f(fract(vec2f(0.7548777, 0.5698403) * f32(fi)) - 0.5, 0.2 + 0.6 * fract(0.5 + f32(fi) * 0.61803399)), U.c.x); // the same for all cells: a jitter that differs from cell to cell shows as a grid of dots in thick fog
   let uv = (vec2f(id.xy) + 0.5 + j.xy) / dim.xy; let e = vec3f((uv * 2.0 - 1.0) * vec2f(1.0, -1.0) * U.tan.xy, -1.0);
   let V = transpose(mat3x3f(U.view[0].xyz, U.view[1].xyz, U.view[2].xyz)); let dir = V * normalize(e);
+  // where this cell was in the last frame. Every other block of four layers only takes that over, the next frame it is the turn of the others: fog drifts slowly, and the light is the dear part
+  var old = vec4f(0.0); var known = false; if (U.a.x > 0.0) { let c2 = V * normalize(vec3f(((vec2f(id.xy) + 0.5) / dim.xy * 2.0 - 1.0) * vec2f(1.0, -1.0) * frame.tanHalf, -1.0)) * FOG_N * exp2(FOG_LR * (f32(id.z) + 0.5) / dim.z) + frame.camDelta;
+    let p2 = frame.prevViewProjNJ * vec4f(c2, 1.0); let huv = vec3f(p2.xy / p2.w * vec2f(0.5, -0.5) + 0.5, log2(max(length(c2), 0.01) / FOG_N) / FOG_LR);
+    if (p2.w > 0.0 && all(huv > vec3f(0.0)) && all(huv < vec3f(1.0))) { known = true; old = textureSampleLevel(hist, sClamp, huv, 0.0); } }
+  if (known && U.a.x > 0.5 && frame.flashDir.w < 0.01 && ((id.z >> 2u) + u32(frame.frameIndex)) % 2u == 1u) { textureStore(o, id, old); return; }
   let d = FOG_N * exp2(FOG_LR * (f32(id.z) + j.z) / dim.z) * select(1.0, (f32(id.z) + j.z), id.z == 0u); let rel = dir * d; let w = rel + frame.camPos; let y = w.y;
   let g = textureSampleLevel(groundT, sRep, w.xz / WORLD, 0.0); let a = air(max(y, 0.0));
   if (y - g.r < -30.0 - 0.14 * d) { textureStore(o, id, vec4f(0.0, 0.0, 0.0, air_ext(max(y, 0.0)))); return; } // deep inside the mountain: nobody will ever see it
@@ -540,9 +545,7 @@ fn far_sky(dir: vec3f, amb: vec3f, d: f32, lit: f32) -> vec3f { let k = smoothst
   var r = vec4f(S, ext);
   if (gk > 0.001) { let h = dir.xz / max(length(dir.xz), 0.02); let a = acos(clamp(dot(h, vec2f(sin(U.c.z), -cos(U.c.z))), -1.0, 1.0)); let el = max(asin(clamp(dir.y, -1.0, 1.0)), 0.0); // the fog drinks the glow: brightest low over the road ahead
     let L = vec3f(7.4, 4.15, 1.40) * exp(-a * a / 0.075) * exp(-el / 0.13) + vec3f(2.9, 1.53, 0.49) * exp(-a * a / 0.42) * exp(-el / 0.24) + vec3f(0.40, 0.21, 0.085) * exp(-a * a / 2.2) * exp(-el / 0.5); r = vec4f(r.rgb + gk * L * (rf.x * clamp(rf.w * 0.5, 0.35, 1.2) + lh + mist + hl.x + 0.6 * ct.x + rn * 0.6), ext); }
-  if (U.a.x > 0.0) { let c2 = V * normalize(vec3f(((vec2f(id.xy) + 0.5) / dim.xy * 2.0 - 1.0) * vec2f(1.0, -1.0) * frame.tanHalf, -1.0)) * FOG_N * exp2(FOG_LR * (f32(id.z) + 0.5) / dim.z) + frame.camDelta;
-    let p2 = frame.prevViewProjNJ * vec4f(c2, 1.0); let huv = vec3f(p2.xy / p2.w * vec2f(0.5, -0.5) + 0.5, log2(max(length(c2), 0.01) / FOG_N) / FOG_LR);
-    if (p2.w > 0.0 && all(huv > vec3f(0.0)) && all(huv < vec3f(1.0))) { r = mix(r, textureSampleLevel(hist, sClamp, huv, 0.0), U.a.x); } }
+  if (known) { r = mix(r, old, select(U.a.x, U.a.x * U.a.x, U.a.x > 0.5)); } // seen half as often, it follows twice as fast
   textureStore(o, id, r); }
 `;
 export const FOG_INTEGRATE = FOGU + AIR + /* wgsl */`

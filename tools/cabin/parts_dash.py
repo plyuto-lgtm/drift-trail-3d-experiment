@@ -2,7 +2,7 @@
 The lower dash is built flat in (x, -drop below the line, height), holes are cut there, then FS() lays it on the surface FZ of dash_core."""
 import dash_top as _dt
 globals().update({k:v for k,v in vars(_dt).items() if not k.startswith('__')})
-def build(): pad(); rolls(); LIP(); pan(); slot(); demister(); band(); line(); lower(); column(); glovebox()
+def build(): pad(); rolls(); LIP(); pan(); slot(); demister(); band(); line(); lower(); column(); glovebox(); kneeband()
 # --- soft top ---------------------------------------------------------------------------------------------------------------
 def XD(z): "half width of the top at depth z; the pillar foot covers the rear part"; return .676+.030*smooth(-A(z,float),.715,.800)
 def ytop(x,z): return TOP(x,z)
@@ -15,35 +15,73 @@ def pad():
     h=.0044; xf_=np.linspace(-.676,.676,1400); F=rs(np.c_[xf_,-ZF(xf_)],h); z1=F[-1,1]
     zz=np.linspace(-F[-1,1],float(ZR(.706)),30); R=rs(np.c_[XD(zz),-zz],.009); xr=np.linspace(.706,-.706,200); B=rs(np.c_[xr,-ZR(xr)],.009); zl=np.linspace(float(ZR(.706)),-F[0,1],30); L=rs(np.c_[-XD(zl),-zl],.009)
     out=np.concatenate([F[:-1],R[:-1],B[:-1],L[:-1]]); ho=[dgrid(sg,-.0052)[::-1] for sg in (-1,1)]
-    q=rs(np.c_[_dt._xs,-ZE(_dt._xs)],h); ln=[par(q,d) for d in (.0011,.0022,.0036,.0055)]; s2=np.c_[S2[:,0],-S2[:,1]]; s2=rs(s2,.0055); ln+=[par(s2,d) for d in (0,.0011,-.0011,.0022,-.0022,.0036,-.0036,.0056,-.0056)]
-    fine=lambda q:np.where((np.abs(q[:,0]-XH)<.255)|(q[:,1]<.70),.5,1.)
+    q=rs(np.c_[_dt._xs,-ZF(_dt._xs)],h); ln=[par(q,d) for d in (.0011,.0022,.0036,.0055)]
+    fine=lambda q:np.where((np.abs(q[:,0]-XH)<.255)|(q[:,1]<.70)|((q[:,0]>.03)&(q[:,1]<.76)),.5,1.)
     CLOTH('pad',[out]+ho,TP,TN,'leatherB',.0100,ln,TUV,fine)
-    # stitches: one row beside seam 1, two rows beside seam 2
+    # stitches: one row beside seam 1, none on the passenger side
     def row(l,d): c=par(l,d); return TP(c),TN(c,False)
     a=np.linspace(-.668,-.140,500); l=np.c_[a,-ZE(a)]; stitches('pad_st',*row(l,.0027),'threadB',pitch=.0052,L=.0040,r=.00042,sides=3)
-    l=np.c_[S2[:,0],-S2[:,1]]
-    stitches('pad_st',*row(l,-.0026),'threadB',pitch=.0052,L=.0040,r=.00042,sides=3); l=l[l[:,0]>.13]; stitches('pad_st',*row(l,.0026),'threadB',pitch=.0052,L=.0040,r=.00042,sides=3)
 def rolls():
     "front edges of the top: left of the hood the leather rolls down over the band; on the right the nose of the pad; both end in a dark gap over the carbon"
     q=np.r_[-.676,np.arange(-.670,XL0-.002,.0060),XL0]; e=np.c_[q,-ZE(q)]; P=TP(e); N=TN(e,False); k=len(q); rows=[P]
     t=nrm(np.cross(np.gradient(P,axis=0),N)); t*=np.sign(t[:,2:3])                                          # off the edge, in the surface
     a=P+N*.0009; m=P+t*.0085; b=np.stack([P[:,0],P[:,1]-.0098,P[:,2]+.0068],1); G=bz2(P,m,b,9); G[:,0:3]+=N[:,None]*A([.0009,.0004,.0001])[None,:,None]
     c=b+[0,-.0026,-.0030]; d=b+[0,-.0030,-.016]; e_=np.stack([q,YB(q)-.014,ZB(q)-.0045],1); strip_mesh('pad_l',np.concatenate([P[:,None],G,c[:,None],d[:,None],e_[:,None]],1),'leatherB',N0=TN(e))   # the last row closes the slit behind the carbon
-    q=np.unique(np.round(np.r_[np.linspace(XA-.0028,.20,9),np.arange(.20,.676,.0090),.676],6)); e=np.c_[q,-ZF(q)]; P=TP(e); N=TN(e); t=np.cross(np.gradient(P,axis=0),N); t=nrm(t*np.sign(t[:,2:3])); zb=ZB(q); b=np.stack([q,YB(q)+.0036,zb-.0010],1); s=(b[:,2]-P[:,2])/np.maximum(t[:,2],.2); m=P+t*s[:,None]*1.0; m[:,1]=np.maximum(m[:,1],b[:,1]+.0010)
-    c=np.stack([q,YB(q)+.0012,zb-.0032],1); d=np.stack([q,YB(q)-.0010,zb-.016],1); e_=np.stack([q,YB(q)-.014,ZB(q)-.0045],1); G=np.concatenate([P[:,None],bz2(P,m,b,8),c[:,None],d[:,None],e_[:,None]],1)
-    w=q<=.4900; strip_mesh('pad_r',G[w],'leatherB',N0=N[w])                       # the right vent stands higher than the band: no pad edge inside it
     # ends of the top: rolled down towards pillar foot and door
     for sg in (-1,1):
         z=np.linspace(-.678 if sg<0 else float(ZF(.676)),float(ZR(.706)),24); z[0]=float(ZF(sg*.676)); e=np.c_[sg*XD(z),-z]; P=TP(e); N=TN(e); o=A([sg,0,0]); G=[P]+[P+o*.012*np.sin(a)+[0,-.012*(1-np.cos(a)),0] for a in np.linspace(.2,1.45,5)]+[P+o*.0122+[0,-.034,0]]; G=np.stack(G,1); strip_mesh('pad_e',G,'leatherB',N0=N)
+XT=.4620                                                         # the carbon leaf ends in a point on the silver line at x XT
+_leaf=tab([.060,.085,.110,.150,.200,.235,.262,.297,.340,.383,.420,.447,.462,.489],[.0824,.0824,.0818,.0812,.0800,.0780,.0728,.0628,.0490,.0345,.0212,.0118,.0067,-.0070],.007)
+def leaf(x): "height over YL of the visible upper edge of the carbon: full beside the centre vent, then one convex fall to the line"; return _leaf(A(x,float))
 def pan():
-    "recess round the foot of the screen: soft rolled rim, dark floor that runs in under the carbon band"
-    x=np.r_[np.linspace(-.1745,-.128,14),np.linspace(-.115,.115,14),np.linspace(.128,XA,18)]; e=np.c_[x,-ZE(x)]; P=TP(e); N=TN(e,False); t=np.cross(np.gradient(P,axis=0),N); t=nrm(t*np.sign(t[:,2:3])); t[:,1]*=.4; t=nrm(t)
-    u=np.linspace(-1,1,len(x)); xq=np.where(np.abs(x)<.12,x,x); xq=x+np.where(x>.12,(x-.12)*.10,0); zq=ZB(xq)-.0045; yq=YB(xq)-.0036; fl=np.minimum(P[:,1]-.0120,.9035); room=np.clip((zq-P[:,2])/.012,.12,1)
-    w=lambda d,h:P+t*(d*room)[:,None]+np.stack([0*x,-h,0*x],1)
-    m=P+t*(.0065*room)[:,None]; b=w(.0072,np.full(len(x),.0078)); G=bz2(P,m,b,6); G[:,0:2]+=N[:,None]*A([.0006,.0002])[None,:,None]
-    r=[P]+[G[:,i] for i in range(6)]; f0=w(.0082,P[:,1]-fl-.0018); f1=w(.0105,P[:,1]-fl); Q=np.stack([xq,np.minimum(yq,fl+.004),zq],1); mid=f1*.6+Q*.4; ov=smooth(P[:,2]-zq,-.004,.003)[:,None]          # where the pad stands in front of the band its underside runs back over the carbon
-    e_=G[:,-1]; k=np.stack([xq,np.maximum(YB(xq)+.0010,e_[:,1]-.0040),np.minimum(zq,e_[:,2]-.004)],1); f0=f0*(1-ov)+(e_*.92+k*.08)*ov; f1=f1*(1-ov)+(e_*.7+k*.3)*ov; mid=mid*(1-ov)+(e_*.3+k*.7)*ov; r+=[f0,f1,mid,Q*(1-ov)+k*ov,(Q+[0,-.006,-.001])*(1-ov)+(k+[0,-.0004,-.012])*ov]
-    strip_mesh('pan',np.stack(r,1),'leatherB',N0=TN(e),matfn=lambda U,V,C:np.where(V>6,MI['rubber'],MI['leatherB']))
+    "one leather surface from the screen to the door: recess round the screen foot, which hands over to a nose over the carbon and to the broad sweep down to the line between the point of the carbon and the right vent"
+    xa=np.r_[np.linspace(-.1745,-.128,14),np.linspace(-.115,.115,14)[:10]]
+    xb=np.unique(np.round(np.r_[np.arange(.055,.300,.0048),[XA],np.arange(.300,.428,.0075),np.linspace(.432,.480,10),np.arange(.489,.676,.0095),.676],6)); x=np.unique(np.round(np.r_[xa,xb],6)); n=len(x); lo=x<XA
+    e=np.c_[x,-ZF(x)]; P=TP(e); N=np.where((x<.10)[:,None],TN(e,False),TN(e)); t=np.cross(np.gradient(P,axis=0),N); t=nrm(t*np.sign(t[:,2:3]))
+    # profile of the recess (as round the screen foot), carried along unchanged right of XA
+    xc=np.minimum(x,XA); ec=np.c_[xc,-ZF(xc)]; Pc=TP(ec); Nc=TN(ec,False); ea=np.c_[x[lo],-ZF(x[lo])]; ta=np.cross(np.gradient(TP(ea),axis=0),TN(ea,False)); ta=nrm(ta*np.sign(ta[:,2:3])); ta[:,1]*=.4; ta=nrm(ta); tc=np.concatenate([ta,np.repeat(ta[-1:],n-len(ta),0)])
+    xq=xc+np.where(xc>.12,(xc-.12)*.10,0); zq=ZB(xq)-.0045; yq=np.where(xq<.07,YB(xq)-.0036,np.minimum(YB(xq)-.0036,YL+leaf(xq))); fl=np.minimum(Pc[:,1]-.0120,.9035); room=np.clip((zq-Pc[:,2])/.012,.12,1)
+    w_=lambda d,h:Pc+tc*(d*room)[:,None]+np.stack([0*x,-h,0*x],1)
+    m=Pc+tc*(.0065*room)[:,None]; b=w_(.0072,np.full(n,.0078)); G=bz2(Pc,m,b,6); G[:,0:2]+=Nc[:,None]*A([.0006,.0002])[None,:,None]
+    f0=w_(.0082,Pc[:,1]-fl-.0018); f1=w_(.0105,Pc[:,1]-fl); Q=np.stack([xq,np.minimum(yq,fl+.004),zq],1); mid=f1*.6+Q*.4
+    ov=smooth(Pc[:,2]-zq,-.004,.003)[:,None]; g=G[:,-1]; kk=np.stack([xq,np.maximum(YB(xq)+.0010,g[:,1]-.0040),np.minimum(zq,g[:,2]-.004)],1); f0=f0*(1-ov)+(g*.92+kk*.08)*ov; f1=f1*(1-ov)+(g*.7+kk*.3)*ov; mid=mid*(1-ov)+(g*.3+kk*.7)*ov     # left of the screen the pad's underside runs back over the carbon, as before
+    end=(Q+[0,-.006,-.001])*(1-ov)+(kk+[0,-.0004,-.012])*ov; Q=Q*(1-ov)+kk*ov
+    part=lambda a,b_,k:[a+(b_-a)*u for u in np.linspace(0,1,k+1)[1:]]
+    R=np.stack([Pc]+[G[:,i] for i in range(6)]+part(g,f0,4)+part(f0,f1,4)+[mid,Q,end],1); R=R-Pc[:,None]+P[:,None]
+    # profile of the nose and the sweep
+    xf_=np.where(x<.60,x,.60+(x-.60)*(XE-.60)/(.676-.60))                  # the lower rows run on to the door with the silver line
+    hn=TOP(x,ZF0(x))-YL-.0036-.030*BR(x); he=np.clip(np.minimum(leaf(x),hn-.0024),B0,None); pr=.0022+.0030*smooth(x,.235,.275)*(1-smooth(x,.44,.495))-.0012*smooth(x,.47,.52)
+    def S(h,o,xx): return bsurf(np.stack([xx,h,np.minimum(o,np.interp(h,[.0064,.0069,.0100],[.0003,.0008,.0030]))],1))
+    Nn=S(hn,pr,x); d=nrm(S(hn-.002,pr,x)-Nn); tt=t.copy(); tt[:,1]=np.minimum(tt[:,1],-.10); tt=nrm(tt); L=np.linalg.norm(Nn-P,axis=1)[:,None]; c1=P+tt*L*.45; c2=Nn-d*L*.40
+    rows=[P]+[(1-u)**3*P+3*u*(1-u)**2*c1+3*u*u*(1-u)*c2+u**3*Nn for u in np.linspace(0,1,7)[1:]]
+    fat=np.clip((pr-.0022)/.0030,0,1); rm=hn-he; h8=he+rm*(1-np.exp(-(.0018+.0050*fat)/rm)); v=smooth(x,.20,.60)
+    for u in np.linspace(0,1,9)[1:]: h=hn+(h8-hn)*u; rows.append(S(h,pr,x+(xf_-x)*u))
+    rows+= [S(he+np.minimum(.0006+.0016*fat,(h8-he)*.45),pr*(.80+.06*fat),xf_),S(he,pr*(.25+.10*fat),xf_),S(he+.0022,-.0050,xf_)]
+    R2=np.stack(rows,1)
+    # beside the screen the recess has no floor of its own: from the foot of its roll the leather runs straight to the same lower edge as the nose
+    R1=R.copy(); a6=R[:,6]; z8=R2[:,14]
+    for i,u in enumerate(np.linspace(0,1,9)[1:]): cm=a6*.62+z8*.38; cm[:,1]=np.minimum(a6[:,1],z8[:,1])+.0004; R1[:,7+i]=(1-u)**2*a6+2*u*(1-u)*cm+u*u*z8
+    R1[:,15:]=R2[:,15:]
+    m_=smooth(x,.020,.065)[:,None,None]; R=R*(1-m_)+R1*m_; k=smooth(x,.222,.275)[:,None,None]; V=R*(1-k)+R2*k
+    calm=(smooth(x,.200,.240)*(1-smooth(x,.30,.36)))[:,None]                      # take the last ripples out of the turn beside the screen
+    for _ in range(6):
+        for j in (2,3,4,5,6,7,8,9,10,11,12,13): V[:,j]+=((V[:,j-1]+V[:,j+1])/2-V[:,j])*.5*calm
+        V[1:-1,1:14]+=((V[:-2,1:14]+V[2:,1:14])/2-V[1:-1,1:14])*.5*calm[1:-1,None]
+    # and the slow ripple along the nose: local straight-line fits over 16 mm, which do not care about uneven columns
+    wd=np.gradient(x); xg=x[None]-x[:,None]; w=np.exp(-.5*(xg/(.016+.022*smooth(x,.28,.40))[:,None])**2)*wd; s0,s1,s2_=w.sum(1),(w*xg).sum(1),(w*xg*xg).sum(1); w=(w*(s2_[:,None]-s1[:,None]*xg))/(s0*s2_-s1*s1)[:,None]
+    fd=np.minimum(1,np.arange(13,0,-1)/5)*smooth(np.arange(1,14),0,4)
+    V[:,1:14]+=(np.einsum('ij,jkl->ikl',w,V[:,1:14])-V[:,1:14])*smooth(x,.060,.150)[:,None,None]*fd[None,:,None]
+    V=np.concatenate([V,[V[-1]+[.012*np.sin(a),-.012*(1-np.cos(a)),0] for a in np.linspace(.2,1.45,3)],[V[-1]+[.0122,-.030,0]]])       # rolled end towards the door, as on the top (pad_e)
+    s=Surf(V); s.sg=1 if np.sum(s.normals()[:n,0]*TN(e,False))>0 else -1
+    cut=np.zeros((len(V)-1,V.shape[1]-1),bool); Mv=side_vent(1); from parts_stack import VON; hole=inset(ccw(fillet(VON[1][0],VON[1][1],9)),.0009)     # the frame's own outline
+    V2,cut=snap(V,cut,np.linalg.inv(Mv),hole,-.06,.06); 
+    q=xf(np.linalg.inv(Mv),V2.reshape(-1,3)); dd=pdist(q[:,:2],np.r_[hole,hole[:1]]); w=(1-smooth(dd,.002,.010))*(np.abs(q[:,2])<.06); w[inpoly(hole,q[:,:2])&(np.abs(q[:,2])<.06)]=1; zt=np.clip(q[:,2],-.0014,.0010); q[:,2]+=(zt-q[:,2])*w
+    V2=xf(Mv,q).reshape(V2.shape); s.P=V2                   # the right vent stands in the leather, its bead just proud of it
+    s.mesh('pan',None or 'leatherB',mask=lambda U,W,C:~cut,matfn=lambda U,W,C:np.where((W>6.5)&(C[...,2]<1e9)&(U<np.searchsorted(x,.020)),MI['rubber'],MI['leatherB']),crease=75)
+    o=OUT[-1]; Ns=s.normals(); Ns[:n,0]=TN(e); key=lambda a:[tuple(v) for v in np.round(a*2e5).astype(np.int64)]; kd={}
+    for a,b_ in zip(key(V2.reshape(-1,3)),Ns.reshape(-1,3)): kd.setdefault(a,b_)
+    for i,a in enumerate(key(o['V'])):
+        if a in kd: o['N'][i]=kd[a]                                                                    # normals from the surface itself: no bands, and one shading with the top
 def slot():
     "rear edge rolls into the deep black slot in front of the windscreen"
     x=np.linspace(-.706,.706,90); z=ZR(x); e=np.c_[x,-z]; P=TP(e); N=TN(e); wz=-1.052+.408*x*x*1.0; r=.0045; G=[P]+[P+[0,-r*(1-np.cos(a)),-r*np.sin(a)] for a in (.35,.75,1.15,1.5)]+[P+[0,-.032,-r]]
@@ -66,7 +104,7 @@ def demister():
 B0=.0067                                                       # lower edge of the band over YL
 def bsurf(V):
     "flat (x, height over YL, out) -> on the band: leaning back 12 deg, slightly convex, rolling away at its upper edge"
-    x,h,o=V[:,0],V[:,1],V[:,2]; H=YB(x)-YL; x=np.where(np.abs(x)>.60,np.sign(x)*(.60+(np.abs(x)-.60)*(xe(YL+h)-.60)/(XE-.60)),x); u=np.clip((h-B0)/(H-B0),0,1); am=.0030+.0060*smooth(x,.16,.31)*(1-smooth(x,.34,.478)); bl=am*(1-np.abs(2*u-1)**2.4)*(1+.4*(u-.5)); c,s=np.cos(D2(12)),np.sin(D2(12)); return np.stack([x,YL+h+s*(bl+o)*.9,ZN+zf(x)-h*TA+(bl+o)*c],1)
+    x,h,o=V[:,0],V[:,1],V[:,2]; H=YB(x)-YL; H=H+smooth(x,.13,.20)*(np.maximum(H+.010,.076)-H); x=np.where(np.abs(x)>.60,np.sign(x)*(.60+(np.abs(x)-.60)*(xe(YL+h)-.60)/(XE-.60)),x); u=np.clip((h-B0)/(H-B0),0,1); am=(.0030+.0060*smooth(x,.16,.31)*(1-smooth(x,.38,.535)))*(1-.92*smooth(x,.45,.53)); bl=am*(1-np.abs(2*u-1)**2.4)*(1+.4*(u-.5)); c,s=np.cos(D2(12)),np.sin(D2(12)); return np.stack([x,YL+h+s*(bl+o)*.9,ZN+zf(x)-h*TA+(bl+o)*c],1)
 def hfoot(sg):
     "outer edge of the hood foot in band coordinates (x, height over YL), from the line up, for the cut in the band"
     P=xf(CF,np.c_[FOOT(sg),np.full(len(FOOT(sg)),.034)]); return np.c_[P[:,0],P[:,1]-YL]
@@ -76,12 +114,8 @@ def band():
         yt=lambda x:YB(x)-YL; fx=lambda y:np.interp(y,f[:,1],f[:,0]); xc=f[-1,0]
         for _ in range(8): xc=float(fx(yt(xc)))
         r=.0150 if sg>0 else .0060; x=np.linspace(xc+sg*r,sg*XE,300); top=np.c_[x,yt(x)]; ys=np.linspace(B0,float(yt(xc))-r*1.1,24); side=np.c_[fx(ys),ys]; k=np.linspace(0,1,9)[1:-1,None]; cor=(1-k)**2*side[-1]+2*k*(1-k)*A([xc,float(yt(xc))])+k*k*top[0]
-        if sg>0:   # image 5: the band ends at the right vent, which stands higher than the band there; behind the vent only a small end piece is left
-            q0,q3=[xf(side_vent(1),np.r_[np.array(side_out(1)[k]),0]) for k in (0,3)]; q1,q2=[xf(side_vent(1),np.r_[np.array(side_out(1)[k]),0]) for k in (1,2)]; ln=lambda a,b,d:(lambda y:a[0]+(b[0]-a[0])*(y-(a[1]-YL))/(b[1]-a[1])+d); xl,xr=ln(q0,q3,-.0008),ln(q1,q2,-.0034)
-            xe_=.48
-            for _ in range(9): xe_=float(xl(yt(xe_)))
-            x=np.linspace(xc+sg*r,xe_,300); top=np.c_[x,yt(x)]; cor=(1-k)**2*side[-1]+2*k*(1-k)*A([xc,float(yt(xc))])+k*k*top[0]; o=ccw(np.concatenate([[(float(xl(B0)),B0)],side,cor,top])); h2=float(yt(.70)); xw=lambda x,y:x if x<.60 else .60+(x-.60)*(XE-.60)/(float(xe(YL+y))-.60)
-            e=ccw(A([(xw(float(xr(B0)),B0),B0),(XE,B0),(XE,h2),(xw(float(xr(h2)),h2),h2)])); plate('blade',rs(e,.007,True),'carbon',.0045,bevel=.0012,segs=3,bend=bsurf,grid=.0095,back=False,crease=50)
+        if sg>0:   # the carbon is a leaf: it runs on under the leather and stops just right of the point
+            top_=lambda q:yt(q)+smooth(q,-.015,.085)*(np.minimum(yt(q),np.maximum(leaf(q)+.0014,B0+.0046))-yt(q)); x=np.linspace(xc+sg*r,XT+.014,300); top=np.c_[x,top_(x)]; cor=(1-k)**2*side[-1]+2*k*(1-k)*A([xc,float(yt(xc))])+k*k*top[0]; o=ccw(np.concatenate([[(XT+.014,B0)],side,cor,top]))
         else: o=ccw(np.concatenate([[(sg*XE,B0)],side,cor,top]))
         o=rs(o,.007,True); o=cround(o,.0030); ho=[]
         for Mv,c in [(CV,CVO)] if sg>0 else [(side_vent(sg),SVO[sg])]: P=xf(Mv,np.c_[inset(ccw(c),.0030),np.zeros(len(c))]); q=np.c_[P[:,0],np.maximum(P[:,1]-YL,B0+.0035)]; e=np.maximum(np.abs(q[:,0])-.60,0); q[:,0]=np.sign(q[:,0])*(np.abs(q[:,0])-e+e*(XE-.60)/(xe(YL+q[:,1])-.60)); ho.append(q)   # bsurf narrows the ends upwards: undo it for the holes
@@ -100,7 +134,7 @@ def line():
 HOLES=[]; PK=ccw(fillet([(-.1040,-.1490),(.1040,-.1490),(.1095,-.0060),(-.1095,-.0060)],[.044,.044,.018,.018],9)+[CF[0,3]+.0050,0])               # column opening, flat coordinates
 SW_=globals().get('LSW',ccw(fillet([(-.6755,-.0725),(-.6010,-.0760),(-.5960,-.0240),(-.6840,-.0240)],[.014,.010,.008,.006],7)))                                                               # hole for the light switch panel (outline in dash_core.py, panel in parts_stack.py)
 _g=np.linspace(.0440,.2060,11); GB=ccw(fillet([(float(xseam(q)),-q) for q in _g]+[(.6500,-.2060),(.6500,-.0320)],[.004]+[0]*9+[.006,.012,.006],6))    # glovebox lid
-GX,GS=.3420,.1130; GP=ccw(fillet([(-.0600,-.0215),(.0270,-.0215),(.0640,.0170),(.0610,.0215),(-.0520,.0215)],[.006,.018,.006,.005,.006],6)+[GX,-GS])   # finger recess in the lid
+GX,GS=.3420,.1130; GP=ccw(fillet([(-.0600,-.0215),(.0270,-.0215),(.0640,.0170),(.0610,.0215),(-.0520,.0215)],[.004,.008,.003,.003,.004],6)+[GX,-GS])   # finger recess in the lid
 ROLL=.016
 CKR=[(.2262,.0446),(.2135,.0480),(.2004,.0560),(.1911,.0648),(.1783,.0816),(.1690,.0960),(.1609,.1088),(.1505,.1244),(.1388,.1328),(.1252,.1377)]; CKL=[(-.1836,.0820),(-.1780,.0883),(-.1693,.1004),(-.1599,.1140),(-.1508,.1241),(-.1418,.1305),(-.1322,.1333)]     # stitched seams on the two cheeks (x, s), image 5
 def _rows(*seams):
@@ -135,9 +169,8 @@ def lower():
     tl=lambda x:.0440+(.0320-.0440)*np.clip((x-xseam(.044))/(.650-xseam(.044)),0,1); g=_rows(); xr=CX+shw(g)+.0024; xv=xseam(g); o=A([-.0085,-.0045,-.0022,-.0010,0,.0010,.0022,.0045,.0085]); a=np.linspace(0,1,8)[:-1]; b=np.linspace(0,1,40)[1:]; e=ends(0)
     X=np.concatenate([xr[None]+(xv-.0085-xr)[None]*a[:,None],xv[None]+o[:,None],xv[None]+.0085+(.655-xv-.0085)[None]*b[:,None],np.broadcast_to(e[:,None],(6,len(g)))])
     S1=_panel(X,g,1,[inset(GB,-.0008)],[lambda X,g:-.0022*np.exp(-((X-xv[None])/.0012)**2)*(1-smooth(g,.044,.050))[None]],'fascia')
-    q=np.linspace(0,1,160); t=float(xseam(.047))+.010+(.642-float(xseam(.047))-.010)*q; ss=tl(t)+.0048; V=np.stack([t,-ss,np.full(160,.0002)],1); stitches('fas_st',FS(V),FN(t,ss),'threadB',r=.00042)
     # image 5: twin rows with a pressed seam between them run from the gap diagonally down over the cheek to the lower corner of the control panel, on the driver side the same from the column to the panel
-    for c in (CKR,CKL):
+    for c in (CKL,):
         c=spl(c,160)
         t=nrm(np.gradient(c,axis=0)); n=np.stack([-t[:,1],t[:,0]],1); w=lambda d,h:FS(np.stack([(c+n*d)[:,0],-(c+n*d)[:,1],np.full(160,h)],1)); Surf(np.stack([w(-.0007,.00006),w(-.0003,.00016),w(.0003,.00016),w(.0007,.00006)],1)).toward((0,1.2,1.2)).mesh('fas_seam','rubber')      # the pressed seam between the rows
         for d in (.0024,-.0024): t=nrm(np.gradient(c,axis=0)); q=c+np.stack([-t[:,1],t[:,0]],1)*d; stitches('fas_st',FS(np.stack([q[:,0],-q[:,1],np.full(160,.0002)],1)),FN(q[:,0],q[:,1]),'threadB',r=.00042)
@@ -159,4 +192,36 @@ def glovebox():
     "flush lid with a finger recess and a slim pull"
     W=inset(GB,.0010); plate('glovebox',W,'leatherB',.0060,[GP],bevel=.0014,segs=3,bend=FS,grid=.0100,back=False); plate('gb_gap',inset(GB,-.0040),'rubber',.0004,[inset(GB,.012)],bevel=.0001,segs=1,bend=lambda V:FS(V-[0,0,.0050]),grid=.012,back=False)
     L=[FS(np.c_[(GP-[GX,-GS])*[1-k,1-k*1.5]+[GX-.006*k/.2,-GS],np.full(len(GP),h)]) for k,h in ((0,-.0012),(.02,-.0040),(.08,-.0085),(.20,-.0120))]; loft('gb_well',L,'satin',cap=FS(A([[GX-.006,-GS,-.0125]]))[0],crease=50)
-    p=ccw(fillet([(-.0345,-.0180),(.0275,-.0180),(.0345,.0180),(-.0275,.0180)],.0050,6)+[GX-.0210,-GS]); plate('gb_bar',p,'brushed',.0040,bevel=.0006,segs=2,bend=lambda V:FS(V+[0,0,.0004]),grid=.010,back=False); plate('gb_pull',inset(p,.0010),'satin',.0020,bevel=.0009,segs=3,bend=lambda V:FS(V+[0,0,.0014]),grid=.008,back=False)
+    # pull: rectangular handle with a thin bright rim and a round lock, the angular finger recess beside it
+    C=A([GX-.0230,-GS]); box=lambda w,h,r,k=4:ccw(fillet([(-w,-h),(w,-h),(w,h),(-w,h)],r,k)+C); lift=lambda h:(lambda V:FS(V+[0,0,h]))
+    o=box(.0320,.0172,.0046); plate('gb_bar',o,'brushed',.0060,[inset(o,.0019)],bevel=.0006,segs=2,bend=lift(.0016),grid=.011,back=False)
+    plate('gb_pull',inset(o,.0016),'satin',.0040,bevel=.0004,segs=1,bend=lift(-.0012),grid=.012,back=False)
+    a_=np.linspace(0,2*np.pi,19)[:-1]; disc_=lambda r:C+[-.0160,0]+np.c_[r*np.cos(a_),r*np.sin(a_)]
+    plate('gb_bar',disc_(.0066),'brushed',.0030,[disc_(.0051)],bevel=.0006,segs=1,bend=lift(.0002),grid=0,back=False)
+    plate('gb_pull',disc_(.0052),'satin',.0030,bevel=.0012,segs=2,bend=lift(.0004),grid=0,back=False)
+    plate('gb_gap',box(.0007,.0030,.0006,3)+[-.0160,0],'rubber',.0010,bevel=.0002,segs=1,bend=lift(.0007),grid=0,back=False)
+
+def kneeband():
+    "passenger side under the line: a clean gloss-black strip, then a padded leather band with a stitched inner edge; it runs level to the glovebox and bends down along its left side"
+    xl=lambda s:float(shw(s))+CX+.0050; xr=.700
+    st=ccw(fillet([(xl(.002),-.0022),(xr,-.0022),(xr,-.0118),(xl(.012),-.0118)],[.0012,.0030,.0030,.0030],6)); plate('gb_strip',st,'gloss',.0040,bevel=.0009,segs=1,bend=lambda V:FS(V+[0,0,.0016]),grid=.0200,back=False)
+    tl=lambda x:.0440+(.0320-.0440)*np.clip((x-xseam(.044))/(.650-xseam(.044)),0,1)
+    # the edge that borders the glovebox: level along its top, one round bend, then down its left side
+    top=lambda x:-(float(tl(x))-.0012); q=np.linspace(.085,.215,40); pf=np.polyfit(q,xseam(q)-.0012,2); lx=lambda s:np.polyval(pf,s)
+    p0=A([.300,top(.300)]); p3=A([lx(.105),-.105]); t0=nrm(A([-1,(top(.29)-top(.31))/.02])); t3=nrm(A([np.polyval(np.polyder(pf),.105),-1])); u=np.linspace(0,1,80)[:,None]
+    bz=(1-u)**3*p0+3*u*(1-u)**2*(p0+t0*.058)+3*u*u*(1-u)*(p3-t3*.048)+u**3*p3
+    c=np.concatenate([np.stack([np.linspace(xr,p0[0],60),[top(v) for v in np.linspace(xr,p0[0],60)]],1)[:-1],bz[:-1],np.stack([lx(np.linspace(.105,.212,40)),-np.linspace(.105,.212,40)],1)])
+    ln_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(c,axis=0),axis=1))]; g=np.linspace(0,ln_[-1],1200); c=np.stack([np.interp(g,ln_,c[:,i]) for i in (0,1)],1)
+    for _ in range(3): c=np.stack([np.convolve(np.pad(c[:,i],30,mode='reflect',reflect_type='odd'),np.ones(61)/61,'valid') for i in (0,1)],1)
+    ln_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(c,axis=0),axis=1))]
+    tn=nrm(np.gradient(c,axis=0)); no=np.stack([tn[:,1],-tn[:,0]],1); no*=np.sign(no[0,1])                  # outwards, away from the glovebox
+    w=np.interp(c[:,0],[.300,xr],[.0268,-.0140-top(xr)]); w[c[:,1]<-.06]=.0268                           # constant through the bend and down the side
+    e=smooth(-c[:,1],.118,.214); w=w*(1-.93*e); sink=.0060*smooth(-c[:,1],.165,.214)                          # lower end: runs out in a long fine tail and sinks by the console
+    bend_=smooth(c[:,0],.27,.33)<1
+    ss=np.unique(np.r_[np.linspace(0,ln_[-1],24),np.linspace(ln_[np.argmax(c[:,0]<.31)],ln_[-1],44)])
+    at=lambda v:np.interp(ss,ln_,v); C=np.stack([at(c[:,0]),at(c[:,1])],1); NO=nrm(np.stack([at(no[:,0]),at(no[:,1])],1)); W=at(w); H=at(sink)
+    sec=[(1,0,-.0012),(1,-.0004,.0018),(1,-.0015,.0033),(1,-.0036,.0040),(.5,0,.0044),(0,.0036,.0040),(0,.0015,.0033),(0,.0004,.0018),(0,0,-.0012)]
+    P=np.stack([FS(np.c_[C+NO*(W*a+b*np.minimum(1,W/.0090))[:,None],h-H]) for a,b,h in sec],1); s_=Surf(P).toward((0,1.0,1.0)); s_.mesh('gb_band','leatherB',crease=65)
+    F_=A([(0,k,k+1) for k in range(1,len(sec)-1)]); E_=P[0]; fl=np.cross(E_[3]-E_[0],E_[6]-E_[0])[0]<0; add('gb_band',E_,F_[:,::-1] if fl else F_,'leatherB')
+    k_=(w>.0105)&((c[:,1]>-.1)|(w>.0105)); st=c[k_]+no[k_]*.0046; st=st[(st[:,0]<xr-.012)]; hs=np.interp(st[:,1],c[::-1,1],sink[::-1])
+    stitches('fas_st',FS(np.c_[st,.0041-hs]),FN(st[:,0],-st[:,1]),'threadB',r=.00042)

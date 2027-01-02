@@ -5,6 +5,7 @@
 //   thunder:[{ delay s, dist m, power 0..1, pan -1..1 }] each strike once, view:'driver'|'close'|'bonnet', paused:bool }
 // Slow motion is noticed by itself (state.t runs slower than dt). A hidden tab goes silent.
 import { P } from './audio-worklet.js';
+import { SOUND } from './config.js';
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
@@ -61,15 +62,26 @@ export class Audio {
       this.node.connect(this.out).connect(this.ctx.destination);
       globalThis.document?.addEventListener('visibilitychange', () => this.hide(document.hidden));
       this.bank().catch(e => console.info('recordings missing, synthetic only: ' + e.message)); // the engine runs without them
+      this.engine();
     } catch (e) { console.warn('audio unavailable', e); this.node = null; }
   }
   async bank() {
     const at = f => new URL('../assets/audio/' + f, import.meta.url), get = async f => { const r = await fetch(at(f)); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
     const [ix, mp3] = await Promise.all([get('bank.json').then(r => r.json()), get('bank.mp3').then(r => r.arrayBuffer())]);
-    const buf = await new Promise((ok, no) => { const q = this.ctx.decodeAudioData(mp3, ok, no); q?.then?.(ok, no); });
-    const data = new Float32Array(buf.getChannelData(0));
+    const buf = await this.decode(mp3), data = new Float32Array(buf.getChannelData(0));
     this.node.port.postMessage({ bank: data, sr: buf.sampleRate, clips: ix.clips }, [data.buffer]);
   }
+  // the licensed engine recording, only where the server has it; without it the synthetic engine stays
+  async engine() {
+    if (!SOUND) return;
+    try {
+      const get = async f => { const r = await fetch(`${SOUND}/${f}`); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
+      const [ix, mp3] = await Promise.all([get('m4.json').then(r => r.json()), get('m4.mp3').then(r => r.arrayBuffer())]);
+      const buf = await this.decode(mp3), rec = new Float32Array(buf.getChannelData(0));
+      this.node.port.postMessage({ rec, sr: buf.sampleRate, runs: ix.runs }, [rec.buffer]);
+    } catch {}
+  }
+  decode(bytes) { return new Promise((ok, no) => { const q = this.ctx.decodeAudioData(bytes, ok, no); q?.then?.(ok, no); }); }
   // call from a user gesture; safe to call repeatedly and before init() has finished
   resume() {
     if (!this.ctx) return;

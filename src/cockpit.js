@@ -1,6 +1,6 @@
 // SUNDOWN SLIDE cabin: baked window-light transfer + live sun, original interior.
 import { COCKPIT_WGSL, COCKPIT_CS } from './wgsl/cockpit.js';
-import { dialAtlas, iconAtlas, Display, PANEL, speedAngle } from './cockpit-dials.js';
+import { dialAtlas, classic, iconAtlas, Display, PANEL, speedAngle } from './cockpit-dials.js';
 import { mat4, quat, wrapDelta } from './math.js';
 import Probe from './probe.js';
 import { tap } from './load.js';
@@ -75,9 +75,9 @@ export default class Cockpit {
     if (!this.piv) return; const S = game.state, t = this.t += dt, nd = this.nd; dt = Math.min(dt, .05);
     // oil warms with time and load; clock, fuel, air and the speed of the wheels: trip.js (only in memory)
     const load = clamp(S.load || 0, 0, 1), rev = (S.rpm || 0) / 7600; this.load = (this.load || 0) + (load * rev - (this.load || 0)) * dt * .08; this.temp += (94 + 22 * this.load - this.temp) * dt * (.03 + .02 * this.load); this.trip.update(dt, S, game.started, game.wx); this.fuel = this.trip.level;
-    // start sweep, then live values with instrument-like damping
+    // live values with instrument-like damping
     if (game.started && !this.run) { this.run = true; if (!globalThis.LL_OPTS?.manual) this.ig = 0; } // the engine starts: the whole face wakes up once more
-    const T = this.ig = Math.min(99, (this.ig ?? 0) + dt), sw = T > .75 && T < 2.35 ? (T < 1.5 ? ease((T - .75) / .75) : ease((2.35 - T) / .85)) : 0, live = clamp((T - 2.0) / .5, 0, 1);
+    const T = this.ig = Math.min(99, (this.ig ?? 0) + dt), sw = 0, live = clamp((T - 1.05) / .35, 0, 1); // no sweep of the needles: the real one shows its zero, then the revs climb as the engine fires
     const tgt = { nRpm: clamp((S.rpm || 0) / 8000, 0, 1.01), nSpd: clamp(speedAngle(this.trip.v * 3.6) / PANEL.sweep / 2 + .5, 0, 1.01) }, w = { nRpm: 34, nSpd: 12 };
     this.pull = (this.pull || 0) + (load - (this.pull || 0)) * Math.min(1, dt * 9); this.tilt = (this.tilt || 0) + (clamp(-(S.alat || 0) * .016, -.17, .17) - (this.tilt || 0)) * Math.min(1, dt * 5); this.way = ((this.way || 0) + (S.speed || 0) * dt) % 4096;
     for (const k in nd) { const n = nd[k], g = game.time < .1 && dt > .015 && !game.started ? tgt[k] : Math.max(sw, tgt[k] * live), W = w[k]; const h = dt / 4; for (let i = 0; i < 4; i++) { n[1] += (W * W * (g - n[0]) - 1.7 * W * n[1]) * h; n[0] += n[1] * h; } if (globalThis.LL_OPTS?.manual && !this.liveNeedles) { n[0] = tgt[k]; n[1] = 0; } }
@@ -85,7 +85,7 @@ export default class Cockpit {
     const warm = clamp((this.temp - 80) / 10, 0, 1), flash = S.limiter ? (t * 11 % 1 < .55 ? 1.5 : .05) : 1;
     this.shift = Math.min(9, (this.shift ?? 9) + dt); if (S.gear !== this.gear) { if (game.started) this.shift = 0; if (S.speed > 1) this.pad[S.gear > this.gear ? 1 : 0] = 1; this.gear = S.gear; } this.pad = this.pad.map(p => Math.max(0, p - dt * 5.5));
     for (let i = 0; i < 10; i++) this.prev[i] = this.mats[i]; const M = this.mats = this.mats.slice(), ix = k => this.parts.indexOf(k); this.wheel = S.steerWheel || 0;
-    const wr = rz(this.wheel); M[ix('wheel')] = this.#local('wheel', wr); [['padL', -1, 0], ['padR', 1, 1]].forEach(([k, s, i]) => { const p = Math.sin(Math.min(1, this.pad[i] * 1.6) * Math.PI / 2) * .075; M[ix(k)] = this.#local('wheel', mat4.mul(wr, ryAt(-s * p, s * .054, -.047))); }); for (const k of ['wheel', 'padL', 'padR']) M[ix(k)][13] -= .020; // the column is set 2 cm lower, to look over the rim from the lower seat
+    const wr = rz(this.wheel); M[ix('wheel')] = this.#local('wheel', wr); [['padL', -1, 0], ['padR', 1, 1]].forEach(([k, s, i]) => { const p = Math.sin(Math.min(1, this.pad[i] * 1.6) * Math.PI / 2) * .075; M[ix(k)] = this.#local('wheel', mat4.mul(wr, ryAt(-s * p, s * .054, -.047))); }); for (const k of ['wheel', 'padL', 'padR']) M[ix(k)][13] += .005; // the column is set half a centimetre high: from the driver's eye both dials read whole through the rim
     for (const k in nd) if (this.piv[k] && ix(k) >= 0) M[ix(k)] = this.#local(k, rz(-PANEL.sweep * (2 * nd[k][0] - 1) * D2R)); if (this.first === undefined) { this.prev = M; this.first = 1; }
     // tell-tales, row 0 of the icon atlas: blinkers, handbrake, traction, shift, damage, beam, ready
     const boot = t < 1.6 && !globalThis.LL_OPTS?.manual ? 1 : 0, blink = (t * 2.4 % 1) < .5 ? 1 : 0; const want = [0, 0, S.hand ? 1 : 0, S.drift?.active || Math.abs(S.slip || 0) > .12 ? blink : 0, S.rpm > 7300 ? 1 : 0, (S.damage || 0) > .3 ? 1 : 0, (game.head || 0) > .35 ? .8 : 0, game.started && (this.rdy = (this.rdy || 0) + dt) < 2 ? 1 : 0]; this.lamps = this.lamps.map((v, i) => v + (Math.max(boot, want[i]) - v) * Math.min(1, dt * 22));
@@ -111,7 +111,7 @@ export default class Cockpit {
   opaque(pass) { if (this.X) this.#draw(pass, this.vis.ext, this.X); }
 }
 const kmhOf = v => { const a = 2 * v - 1; return a < 0 ? (a + 1) * 100 : 100 + a * 200; }; // pointer position -> km/h, for the figure that counts along in the start sweep
-const panel = () => { const v = (...a) => `vec${a.length}f(${a.map(x => x.toFixed(4)).join(',')})`, P = PANEL, [x, y, w, h] = P.mm, i = P.info; return `const PN0 = ${v(x, y)}; const PNS = ${v(w, h)}; const PND = ${v(P.dial, P.y)}; const PNR = ${P.tick.toFixed(4)}; const PNA = ${(P.sweep * D2R).toFixed(5)}; const PNH = ${P.hole.toFixed(4)}; const PSD = ${v(P.side[0], P.side[1], P.side[2], P.side[3] * D2R)}; const PRG = ${v(P.ring, P.rings, (P.dial + P.ring + P.side[0] - P.rings) / 2, P.gate * D2R)}; const PNL = ${P.live.toFixed(1)} / 1024.0; ` + Object.keys(i).map(k => `const IN_${k} = ${v(i[k][4], i[k][5], i[k][2] / P.live, i[k][3] / P.live)}; const IU_${k} = ${v(i[k][0] / 1024, i[k][1] / 1024)};`).join(' '); };
+const panel = () => { const v = (...a) => `vec${a.length}f(${a.map(x => x.toFixed(4)).join(',')})`, P = PANEL, [x, y, w, h] = P.mm, i = P.info; return `const CLASSIC = ${classic()}; const PN0 = ${v(x, y)}; const PNS = ${v(w, h)}; const PND = ${v(P.dial, P.y)}; const PNR = ${P.tick.toFixed(4)}; const PNA = ${(P.sweep * D2R).toFixed(5)}; const PNH = ${P.hole.toFixed(4)}; const PSD = ${v(P.side[0], P.side[1], P.side[2], P.side[3] * D2R)}; const PRG = ${v(P.ring, P.rings, (P.dial + P.ring + P.side[0] - P.rings) / 2, P.gate * D2R)}; const PNL = ${P.live.toFixed(1)} / 1024.0; ` + Object.keys(i).map(k => `const IN_${k} = ${v(i[k][4], i[k][5], i[k][2] / P.live, i[k][3] / P.live)}; const IU_${k} = ${v(i[k][0] / 1024, i[k][1] / 1024)};`).join(' '); };
 const rpmc = m => { const p = m.pivots.nRpm, v = q => `vec3f(${q.map(x => x.toFixed(6)).join(',')})`; return p ? `const RPMC = ${v([p[0][3], p[1][3], p[2][3]])}; const RPMN = ${v([p[0][2], p[1][2], p[2][2]])};` : 'const RPMC = vec3f(0.0); const RPMN = vec3f(0.0, 0.0, 1.0);'; };
 /* interior mirror: middle and normal of the glass, how the look goes on from it, and where its picture of the cabin stands */
 const mirc = m => { const p = m.pivots.mirror, q = m.mirror || { k: 1, to: [0, 0, 1], roll: 0, z: 1, box: [-1, 1, 0, 1], full: 0, px: 1 }, f = x => x.toFixed(6), v = (...a) => `vec${a.length}f(${a.map(f).join(',')})`, [x0, x1, y0, y1] = q.box; return `const MG_C = ${v(p[0][3], p[1][3], p[2][3])}; const MG_N = ${v(p[0][2], p[1][2], p[2][2])}; const MG_T = ${v(...q.to)}; const MG_K = ${f(q.k)}; const MG_ROLL = ${f(q.roll)}; const MG_Z = ${f(q.z)}; const MG_B = ${v(x0, y1, 1 / (x1 - x0), 1 / (y1 - y0))}; const MG_FULL = ${f(q.full)}; const MG_PX = ${f(q.px)};`; };

@@ -12,7 +12,9 @@
 // ---- director's mix (linear gains, 1 = as tuned) ----
 export const MIX = {
   master: 1,
-  engine: 1, exhaust: 1, intake: 1, mounts: 1, knock: 1, flow: 1, mech: 1, flap: 1, turbo: 1, whistle: 1, bov: 1, burble: 1, pops: 1, crack: 1, shift: 1, starter: 1,
+  model: 0.32,         // tone of the gas model that stays under the recorded engine
+  recBay: 2.6, recExhaust: 0.8, // recorded engine against the model it replaces
+  engine: 1.6, exhaust: 1, intake: 1, mounts: 1, knock: 1, flow: 1, mech: 1, flap: 1, turbo: 1, whistle: 1, bov: 1, burble: 1, pops: 1, crack: 1, shift: 1, starter: 1,
   road: 1, roadRec: 1, hiss: 1, wetHiss: 1, scrub: 1, growl: 1, squeal: 1, howl: 1, spray: 1, splash: 1, gravel: 1, paint: 1,
   wind: 1, rain: 1, ticks: 1, wiper: 1, storm: 1, gust: 1, thunder: 1, body: 1, abs: 1, scrape: 1, crash: 1,
   duckEngine: 0.30,    // how far the engine steps back (0..1) while the tyres slide
@@ -320,6 +322,7 @@ class Engine {
     this.wh = q('bp', 2400, 0.9); this.wp1 = 0.001; this.wp2 = 0.5; this.spool = 0.001; this.wf = 1000.1; this.wj = 0.001; this.wjT = 0.001; this.wT2 = 0.001; this.wgL = 0.001; this.whL = 0.001;
     this.bo = q('bp', 900, 0.8); this.bo2 = q('bp', 4200, 0.6); this.bT = 9.001; this.bA = 0.001; this.bP = 1.001; this.bV = 1.001; this.flP = 0.001;
     this.heat = 0.001; this.lift = 9.001; this.liftOn = false; this.wet = 0.1; this.bud = 0.001; this.gap = 0.001; this.big = [9.1, 9.1, 9.1]; this.lastThr = 0.001; this.lastB = 0.001; this.lim = false; this.shT = 9.001; this.count = 0;
+    this.rec = null; this.syn = 1.001; this.rX = 0.0001; this.rB = 0.0001;
     this.st = -1.001; this.stLen = 0.55; this.sPh = 0.001; this.sG = 0.001;
   }
   start(short) { this.st = 0; this.stLen = short ? 0.42 : 0.72; this.rpm = this.r1 = 20; this.run = 0; }
@@ -358,6 +361,14 @@ class Engine {
     let i = 0; while (i < LR.length - 2 && rpm > LR[i + 1]) i++; const f = clamp((rpm - LR[i]) / (LR[i + 1] - LR[i]), 0, 1), v = n => { const t = LV[n]; return t ? t[i] + (t[i + 1] - t[i]) * f : 0; };
     const a = clamp((pm - 0.40) / 0.45, 0, 1), b = clamp((pm - 0.85) / 0.95, 0, 1), on = pm < 0.85 ? v('light') + (v('half') - v('light')) * a : v('half') + (v('full') - v('half')) * b; return on + (v('over') - on) * dead * (1 - smooth(0.35, 0.8, pm));
   }
+  // the recording, in step with the crank and as loud as the model. eX, eB: how loud the model was in this block, at the tailpipes and in the bay
+  recorded(dt, pf, rpm, ph0, ph1, hot, eX, eB, XA, XB, BAY) {
+    const R = this.rec, tau = 0.006 + 0.7 * 20 / Math.max(300, rpm), f = Math.min(1, dt / tau), M = MIX; if (!hot || eX < this.rX) this.rX += (eX - this.rX) * f; this.rB += (eB - this.rB) * f;
+    let d = ph1 - ph0; if (d < 0) d += 1; d /= B; const on = clamp((this.pm - 0.42) / 0.5, 0, 1), dead = 1 - this.fuelS, full = smooth(0.25, 0.9, on) * smooth(3900, 4700, rpm) * (1 - dead), over = Math.max(dead, (1 - smooth(0.02, 0.15, on)) * 0.6) * smooth(1500, 2100, rpm), part = Math.max(0, 1 - full - over), low = 1 - smooth(950, 1500, rpm), q = Math.sqrt, run = this.run;
+    const gB = this.rB * M.recBay * 10 * run * (0.30 + 1.25 * on * (1 - dead)), /* with the foot down the bay comes forward: that is the bite of a pull */ gX = this.rX * M.recExhaust * 10 * run;
+    R.add('full', BAY, gB * q(full), rpm, ph0, d); R.add('part', BAY, gB * q(part), rpm, ph0, d); R.add('over', BAY, gB * q(over), rpm, ph0, d);
+    R.add('xidle', XA, gX * q(low), rpm, ph0, d, XB); R.add('xpart', XA, gX * q((1 - low) * (1 - over)), rpm, ph0, d, XB); R.add('xover', XA, gX * q((1 - low) * over), rpm, ph0, d, XB);
+  }
   // one block; p = parameter vector, pf = pitch factor of slow motion
   render(p, dt, pf, XA, XB, BAY, AL, AR, DL, DR, BODY) {
     const sr = this.sr, r = this.r, M = MIX, e1 = M.engine, gas = this.gas;
@@ -382,7 +393,7 @@ class Engine {
     const sT = clamp(0.14 * rn + Math.sqrt(clamp(this.boost, 0, 1)) * (0.50 + 0.36 * rn), 0, 1), sp = this.spool += (sT - this.spool) * Math.min(1, dt * (sT > this.spool ? 3.6 : 1.7)); this.bT += dt; // two small rotors: quick up, slow down
     // ---- the gas, at its own 48 kHz; slow motion and other sample rates read it at another speed
     const q = FS * pf / sr, end = this.pos + q * B, n = Math.floor(end), bufs = [gas.XL, gas.XR, gas.IN, gas.TQ, gas.KN]; if (this.first) { this.first = false; for (let i = 0; i < 40; i++) gas.step(128, rpm0, rpm0, 2); }
-    for (const b of bufs) { b[0] = this.keep ? this.keep[bufs.indexOf(b) * 2] : 0; b[1] = this.keep ? this.keep[bufs.indexOf(b) * 2 + 1] : 0; } if (n > 0) gas.step(n, rpm0, rpm1, 2);
+    const gph = gas.ph; for (const b of bufs) { b[0] = this.keep ? this.keep[bufs.indexOf(b) * 2] : 0; b[1] = this.keep ? this.keep[bufs.indexOf(b) * 2 + 1] : 0; } if (n > 0) gas.step(n, rpm0, rpm1, 2);
     const g1 = Math.pow(10, (this.level(rpm1, this.pm, 1 - this.fuelS) - 15 * (1 - this.fuelF) * smooth(0.7, 1.2, this.pm)) / 20) * e1 * (1 - 0.42 * this.calm) * (0.25 + 0.75 * this.run), g0 = this.g0 || g1; this.g0 = g1; let pos = this.pos;
     // turbo: the rotors sing faintly, the charge air rushes; both follow the spool, not the crank
     if ((this.wT2 -= dt) < 0) { this.wT2 = 0.05 + 0.1 * r.u(); this.wjT = r.n(); } this.wj += (this.wjT - this.wj) * dt * 9;
@@ -394,10 +405,12 @@ class Engine {
     const mechG = (0.010 + 0.017 * rn) * M.mech * (0.35 + 0.65 * this.run), gX = 14 * M.exhaust, gI = 14 * M.intake * (0.25 + 0.75 * thr), gT = 0.0021 * M.mounts, gK = 0.012 * M.knock, wob = M.flow * 0.22 * thr; this.in1.set((150 + 40 * rn) * pf, 1.1); this.in2.set((370 + 90 * rn) * pf, 1.3); this.in3.set((740 + 220 * rn) * pf, 1.3);
     this.cph += rpm1 / 120 * dt * pf; const cp0 = this.cph - rpm1 / 120 * dt * pf, cpi = rpm1 / 120 / sr * pf; if (this.cph >= 1) this.cph -= Math.floor(this.cph);
     const KX = gas.XL, KY = gas.XR, KI = gas.IN, KT = gas.TQ, KK = gas.KN;
+    // with a recording loaded the model keeps the weight, the cracks and a little of its tone
+    let hot = false; for (const s of gas.pops) if (s.on && s.t > 0) hot = true; const s0 = this.syn, s1 = this.syn = s0 + ((this.rec ? (hot ? 0.75 : M.model) : 1) - s0) * Math.min(1, dt * (hot ? 220 : 16)); let eX = 0, eB = 0;
     // ---- samples
     for (let i = 0; i < B; i++) {
       const j = pos | 0, f = pos - j, t = i / B, lv = g0 + (g1 - g0) * t; pos += q; const j1 = j + 1, n1 = white[na + i], n2 = white[nb + i], n3 = white[nc + i];
-      let ya = (KX[j] + (KX[j1] - KX[j]) * f) * gX, yb = (KY[j] + (KY[j1] - KY[j]) * f) * gX; this.hx[0] += (ya - this.hx[0]) * kd; this.hx[1] += (yb - this.hx[1]) * kd; ya -= this.hx[0] * 0.8; yb -= this.hx[1] * 0.8; this.sx[0] += (ya - this.sx[0]) * kq; this.sx[1] += (yb - this.sx[1]) * kq; XA[i] += (this.sx[0] + (ya - this.sx[0]) * hq) * lv; XB[i] += (this.sx[1] + (yb - this.sx[1]) * hq) * lv;
+      let ya = (KX[j] + (KX[j1] - KX[j]) * f) * gX, yb = (KY[j] + (KY[j1] - KY[j]) * f) * gX; this.hx[0] += (ya - this.hx[0]) * kd; this.hx[1] += (yb - this.hx[1]) * kd; ya -= this.hx[0] * 0.8; yb -= this.hx[1] * 0.8; this.sx[0] += (ya - this.sx[0]) * kq; this.sx[1] += (yb - this.sx[1]) * kq; const xa = (this.sx[0] + (ya - this.sx[0]) * hq) * lv, xb = (this.sx[1] + (yb - this.sx[1]) * hq) * lv, sy = s0 + (s1 - s0) * t; eX += xa * xa + xb * xb; XA[i] += xa * sy; XB[i] += xb * sy;
       // engine bay: torque on the mounts, breath of the intake, knock of the combustion, valve train
       const tq = KT[j] + (KT[j1] - KT[j]) * f; this.tqD += (tq - this.tqD) * kh; const mt = this.tqL.run((tq - this.tqD) * gT), s = (KI[j] + (KI[j1] - KI[j]) * f) * (1 + wob * n2) * gI, inn = this.in1.run(s) + this.in2.run(s) * 0.9 + this.in3.run(s) * 0.7, x = this.kh2.run(this.kh1.run(KK[j] + (KK[j1] - KK[j]) * f)) * gK, K = this.kn, kk = K[0].run(x) + K[1].run(x) * 1.8 + K[2].run(x) * 4 + K[3].run(x) * 6;
       const vn = ((cp0 + cpi * i) * 24) | 0; if (vn !== this.vn) { this.vn = vn; this.tG = 0.35 + r.u() * 0.65; } this.tE += (this.tG - this.tE) * 0.12; this.tG *= 0.9955; const tn = n1 * this.tE, me = (this.tk.run(tn) + 0.8 * this.tk2.run(tn)) * mechG;
@@ -413,9 +426,40 @@ class Engine {
         this.sG += ((this.st >= 0 && this.st < this.stLen ? 1 : 0) - this.sG) * 0.0012; const c6 = 6 * (cp0 + cpi * i); this.sPh += rpm0 / 60 * 118 / sr * (1 - 0.055 * sine(c6 + 0.1)); if (this.sPh >= 1) this.sPh -= 1;
         const l = 0.55 + 0.45 * sine(c6 + 0.25); sta = ((sine(this.sPh + 0.08 * n2) + 0.5 * sine(2 * this.sPh + 0.16)) * 0.030 + n1 * 0.07) * l * this.sG * M.starter;
       }
-      BODY[i] += mt * 0.7 * lv; BAY[i] += (mt * 0.5 + inn + kk) * lv + me * e1 * (1 - 0.42 * this.calm) + tu * 0.28 * e1 + sta;
+      const by = (mt * 0.5 + inn + kk) * lv; eB += by * by; BODY[i] += mt * 0.7 * lv; BAY[i] += by * sy + me * e1 * (1 - 0.42 * this.calm) + tu * 0.28 * e1 + sta;
     }
+    if (this.rec) this.recorded(dt, pf, rpm1, gph, gas.ph, hot, Math.sqrt(eX / B / 2), Math.sqrt(eB / B), XA, XB, BAY);
     this.pos = end - n; const K = this.keep || (this.keep = new Float64Array(10)); bufs.forEach((b, i) => { K[2 * i] = b[n]; K[2 * i + 1] = b[n + 1]; });
+  }
+}
+
+// ------------------------------------------------------------------ recorded engine
+// A real straight-six turbo, cut into whole engine cycles. It is played cycle by cycle in step with the crank of the gas model, so the pitch follows
+// the game exactly and the recording is hardly ever bent: each piece comes from a moment when the real engine ran at this speed. Loudness comes from the model.
+// runs: [{ l: layer, at: first cycle in samples of 48 kHz from the sync click, d: [cycle lengths in 1/8 sample] }]
+class Recorded {
+  constructor(data, sr, runs, seed) {
+    let k = 0, m = 0; for (let i = 0, n = sr * 0.14 | 0; i < n; i++) { const a = Math.abs(data[i]); if (a > m) { m = a; k = i; } }
+    this.d = data; this.r = new Rng(seed); this.L = {}; this.all = runs.map(q => { const n = q.d.length, at = new Float64Array(n + 1); const u = sr / 48000; let p = k + q.at * u; for (let i = 0; i < n; i++) { at[i] = p; p += q.d[i] / 8 * u; } at[n] = p; const rp = new Float32Array(n); for (let i = 0; i < n; i++) { const a = Math.max(0, i - 2), b = Math.min(n, i + 3); rp[i] = 120 * sr * (b - a) / (at[b] - at[a]); } const o = { at, rp, n }; (this.L[q.l] ||= []).push(o); return o; });
+    this.t = {}; for (const l in this.L) this.t[l] = { g: 0.0001, v: [this.cut(), this.cut()], cur: 0 };
+  }
+  cut() { return { on: false, q: this.all[0], c: 0, n: 2, k: 0.001 }; } // run, first cycle, length in cycles, cycles played
+  // where to go on: along the same run while its speed still fits, else one of the best places elsewhere
+  next(l, rpm, old, from) {
+    const v = old, r = this.r, n = clamp(Math.round(rpm / 120 * 0.20), 2, 12), q0 = from && from.q; v.n = n; v.k = 0; v.on = true;
+    if (q0) { const c = from.c + Math.floor(from.k + 0.5); if (c + n < q0.n && Math.abs(q0.rp[c + (n >> 1)] / rpm - 1) < 0.035) { v.q = q0; v.c = c; return; } }
+    let best = 1e9, bq = this.L[l][0], bc = 0; for (const q of this.L[l]) { const m = q.n - n - 1; if (m < 1) continue; for (let c = 0; c < m; c++) { const e = Math.abs(q.rp[c + (n >> 1)] / rpm - 1) + 0.03 * r.u() + (q === q0 ? 0.015 : 0); if (e < best) { best = e; bq = q; bc = c; } } }
+    v.q = bq; v.c = bc;
+  }
+  // adds a layer for the crank going from ph0 to ph1 (cycles, ph1 may pass 1) over the block
+  // two: the other tailpipe. Each pipe carries three cylinders, the second bank fires a sixth of a cycle later, so what drones in one pipe alone cancels between both
+  add(l, out, g1, rpm, ph0, dph, two) {
+    const T = this.t[l]; if (!T) return; const g0 = T.g; T.g = g1; if (g0 < 1e-5 && g1 < 1e-5) { T.v[0].on = T.v[1].on = false; return; }
+    const d = this.d; if (!T.v[T.cur].on) { this.next(l, rpm, T.v[T.cur], null); T.v[T.cur].k = ph0; }
+    for (let s = 0; s < 2; s++) { const v = T.v[s]; if (!v.on) continue; const at = v.q.at, n = v.n, e = n * 0.5; let k = v.k;
+      for (let i = 0; i < B; i++) { k += dph; if (k >= n) { v.on = false; break; } const j = k | 0, a = at[v.c + j], p = a + (at[v.c + j + 1] - a) * (k - j), z = p | 0, w = k < e ? k / e : (n - k) / e, x = d[z], g = Math.sin(HALFPI * w) * (g0 + (g1 - g0) * i / B) * 0.9, y = (x + (d[z + 1] - x) * (p - z)) * g;
+        if (!two) out[i] += y; else { const k2 = k + 1 / 6, j2 = k2 | 0, a2 = at[v.c + j2], p2 = a2 + (at[v.c + j2 + 1] - a2) * (k2 - j2), z2 = p2 | 0, x2 = d[z2], y2 = (x2 + (d[z2 + 1] - x2) * (p2 - z2)) * g; out[i] += 0.66 * y + 0.34 * y2; two[i] += 0.34 * y + 0.66 * y2; } } // in the car both are heard by both ears
+      v.k = k; if (v.on && s === T.cur && k >= e) { const o = T.v[1 - s]; if (!o.on) { this.next(l, rpm, o, v); o.k = k - Math.floor(k); T.cur = 1 - s; } } }
   }
 }
 
@@ -747,6 +791,7 @@ export class SoundCore {
     const c = {}; for (const n in clips) { const a = k + Math.round(clips[n][0] * sr), l = Math.round(clips[n][1] * sr); c[n] = { at: a, n: Math.min(l, data.length - a - 2) }; }
     this.bank = { data, sr, clips: c };
   }
+  loadEngine(data, sr, runs) { this.eng.rec = new Recorded(data, sr, runs, 77); }
   voice(o) {
     let v = null; for (const q of this.voices) if (!q.on) { v = q; break; }
     if (!v) { v = this.voices[0]; for (const q of this.voices) if (q.t / q.dec > v.t / v.dec) v = q; }
@@ -925,6 +970,7 @@ if (typeof registerProcessor === 'function') {
       this.core = new SoundCore(sampleRate);
       this.port.onmessage = ({ data }) => {
         if (data.bank) this.core.loadBank(data.bank, data.sr, data.clips);
+        if (data.rec) this.core.loadEngine(data.rec, data.sr, data.runs);
         if (data.sleep !== undefined) this.sleep = data.sleep; // silent and free of cost while another one plays
         if (data.p) this.core.set(data.p);
         if (data.e && !this.sleep) for (const e of data.e) this.core.event(e);

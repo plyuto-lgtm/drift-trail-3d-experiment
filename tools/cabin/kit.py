@@ -246,7 +246,7 @@ def ws(u,v):
     "windscreen inner surface, u -1..1 across, v 0 (base) .. 1 (top). Shared with src/cockpit.js"
     u,v=np.broadcast_arrays(A(u,float),A(v,float)); b=.014*np.sin(np.pi*v)
     return np.stack([u*(.70+(.545-.70)*v),.93+.38*v-.022*u*u*v+b*.91,-1.05+.85*v+u*u*(.20-.10*v)-b*.41],-1)
-def side_x(y): return .70-.18*(A(y,float)-.92)/.37
+def side_x(y): return .768-.18*(A(y,float)-.92)/.37
 def cat():
     "concatenate all parts"
     o={}; b=0; F=[]

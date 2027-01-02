@@ -51,6 +51,8 @@ export const scenes = {
 };
 let bank = null; // the shipped mp3, decoded the way a browser does it
 export function loadBank() { if (bank) return bank; const f = root + 'assets/audio/bank.mp3'; if (!fs.existsSync(f)) return null; const b = spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 }).stdout; return bank = { d: new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), clips: JSON.parse(fs.readFileSync(root + 'assets/audio/bank.json')).clips }; }
+// the recorded engine is licensed for the game only and not part of the repository: M4=folder with m4.mp3 and m4.json
+let m4 = null; export function loadM4(core) { const d = process.env.M4; if (!d) return; m4 ||= (() => { const b = spawnSync('ffmpeg', ['-v', 'error', '-i', d + '/m4.mp3', '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 29 }).stdout; return { d: new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), runs: JSON.parse(fs.readFileSync(d + '/m4.json')).runs }; })(); core.loadEngine?.(m4.d, SR, m4.runs); }
 export function wav(file, L, R) {
   const n = L.length, b = Buffer.alloc(44 + n * 4);
   b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40);
@@ -60,7 +62,7 @@ export function wav(file, L, R) {
 export function render(dur, fn, view, patch) {
   const core = new SoundCore(SR), tm = new Telemetry(), n = dur * SR | 0, L = new Float32Array(n), R = new Float32Array(n), q = new Float32Array(128), q2 = new Float32Array(128); let f = 0, simT = 0, worst = 0;
   const u0 = process.cpuUsage().user; // time of this process, not of the busy machine
-  if (patch) patch(core); if (core.loadBank && loadBank()) core.loadBank(bank.d, SR, bank.clips);
+  if (patch) patch(core); if (core.loadBank && loadBank()) core.loadBank(bank.d, SR, bank.clips); loadM4(core);
   for (let i = 0; i + 128 <= n; i += 128) {
     if (i / SR >= f / FPS) { const [s, x] = fn(f / FPS, f); simT += (x.slow ?? 1) / FPS; s.t = simT; const m = tm.pack(s, 1 / FPS, { view, rain: 0.7, ...x }); core.set(m.p); if (m.e) for (const e of m.e) core.event(e); if (x.ev && core.loadBank) for (const e of x.ev) core.event(e); f++; }
     const a = process.hrtime.bigint(); core.render(q, q2); const c = Number(process.hrtime.bigint() - a) / 1e9; if (i > SR) worst = Math.max(worst, c); L.set(q, i); R.set(q2, i);

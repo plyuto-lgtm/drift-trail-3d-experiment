@@ -34,7 +34,7 @@ def xs(p): "(x,s) corners -> ccw outline in the plane"; return ccw(A([(x,-s) for
 # --- vents -------------------------------------------------------------------------------------------------------------------
 # outlines [BL,BR,TR,TL] read out of image 5 (outer edge of the silver line), corner radii
 VCN=[(-.1709,.0066),(.1709,.0066),(.1548,.0757),(-.1548,.0757)]; VCR=[.0040,.0040,.0165,.0165]
-VON={-1:([(-.0787,.0066),(.0770,.0066),(.0635,.0680),(-.0504,.0680)],[.0035,.0035,.0110,.0110]),1:([(-.1131,.0066),(.1112,.0066),(.0862,.0654),(-.0972,.0654)],[.0040,.0035,.0110,.0140])}
+VON={-1:([(-.0787,.0066),(.0770,.0066),(.0635,.0680),(-.0504,.0680)],[.0035,.0035,.0110,.0110]),1:([(-.0820,.0066),(.0802,.0066),(.0552,.0654),(-.0668,.0654)],[.0040,.0035,.0110,.0140])}
 PZ=-.0006                                                                 # front of the plates inside
 BSEC=A([(.0000,-.0009),(-.0001,-.0003),(-.0004,.0002),(-.0009,.0006),(-.0016,.0008),(-.0050,.0009),(-.0090,.0008),(-.0138,.0004),(-.0142,-.0002),(-.0138,-.0008),(-.0080,-.0014),(-.0012,-.0014),(-.0003,-.0012)])     # blade section (depth, height): flat upper face, narrow chamfer at the front
 def frame_(M,P,R,ch,sh=(.0006,)*4,crown=0,zs=-.0006,dep=.0640):
@@ -79,12 +79,12 @@ def vanes(M,xs_,y0,y1,sg):
     for x in xs_: rbox('v_vert',(.0009,y1-y0,.0150),.0003,'satin',M=M@trans(x,(y0+y1)/2,PZ-.0330)@rotm((0,1,0),.10*sg),seg=1,crease=40)
 def outer_vent(sg):
     M=side_vent(sg); P,R=VON[sg]; P=A(P); H=P[3,1]-P[0,1]; k0,k1=((P[3]-P[0])[0]/H,(P[2]-P[1])[0]/H); y0,y1=P[0,1]-.02,P[2,1]+.02
-    In=frame_(M,P,R,[.0042,.0034,.0046,.0024] if sg<0 else [.0042,.0034,.0040,.0024],(.0008,.0008,.0012,.0008) if sg<0 else (.0006,.0010,.0068,.0022),zs=-.0006 if sg<0 else -.0040,dep=.0640 if sg<0 else .0180)
+    In=frame_(M,P,R,[.0042,.0034,.0046,.0024] if sg<0 else [.0042,.0034,.0040,.0024],(.0008,.0008,.0012,.0008) if sg<0 else (.0012,.0018,.0024,.0018),zs=-.0006 if sg<0 else -.0012,dep=.0640 if sg<0 else .0180)
     # end plates: slim one at the door, wide one with the thumb wheel at the inner end
-    eL,eR=((lambda y:-.0672+.470*(y-.0076)),(lambda y:P[1,0]+k1*(y-P[1,1])-.0232)) if sg<0 else ((lambda y:-.0878+.170*(y-.0076)),(lambda y:P[1,0]+k1*(y-P[1,1])-.0140))
-    x,y,ln=(.0550,.0370,.10) if sg<0 else (-.0917,.0371,-.145); w=ccw(turn(dish(1),x,y,ln))
+    eL,eR=((lambda y:-.0672+.470*(y-.0076)),(lambda y:P[1,0]+k1*(y-P[1,1])-.0232)) if sg<0 else ((lambda y:-.0567+.170*(y-.0076)),(lambda y:P[1,0]+k1*(y-P[1,1])-.0140))
+    x,y,ln=(.0550,.0370,.10) if sg<0 else (-.0606,.0371,-.145); w=ccw(turn(dish(1),x,y,ln))
     cplate('v_panel',clip(In,(eL(y0),y0),(eL(y1),y1)),[w] if sg>0 else [],M,z=PZ if sg>0 else PZ+.0014,bevel=.0008 if sg>0 else .0014); cplate('v_panel',clip(In,(eR(y1),y1),(eR(y0),y0)),[w] if sg<0 else [],M); thumb(M@trans(x,y,PZ)@rotm((0,0,1),ln))
-    blades(M,(eL(0),eL(1)-eL(0),eR(0),eR(1)-eR(0)),[.0528,.0416,.0302,.0185],-.0112 if sg<0 else -.0385)
+    blades(M,(eL(0),eL(1)-eL(0),eR(0),eR(1)-eR(0)),[.0528,.0416,.0302,.0185],-.0112 if sg<0 else -.0040)
 def vents():
     # centre unit: two outlets, wide dark column with the keys
     M=CV; In=frame_(M,VCN,VCR,[.0040,.0062,.0052,.0062],crown=.0010); X0=-.0019

@@ -24,27 +24,42 @@ def HOOD(x,z):
     "hood volume over the pad: broad round back, long concave run-out into the top; lower and narrower towards the windscreen"
     x,z=np.broadcast_arrays(A(x,float),A(z,float)); w=_wz(z); w=np.where(x<XH,w*.838,w); s=np.abs(x-XH)/w; k=_kz(z)*np.where(x>XH,1.7,1.); w=np.where(x>XH,w*.955,w); s=np.abs(x-XH)/w; g=(_zc(z)-.930)*(1-s**3.17); return k*np.logaddexp(0,g/k)-k*.0
 def ZR(x): "rear edge of the top, in front of the windscreen slot"; return -.967+.225*A(x,float)**2
-ZE=tab([-.72,-.675,-.60,-.575,-.55,-.50,-.24,-.19,-.164,-.144,-.128,-.10,-.05,0,.05,.10,.128,.143,.155,.163,.172,.20],[-.697,-.698,-.699,-.692,-.686,-.684,-.684,-.682,-.680,-.688,-.700,-.716,-.727,-.730,-.729,-.7215,-.712,-.702,-.688,-.674,-.668,-.6675],.005)
-XA,XL0,XL1=.1665,-.578,-.1700                                 # right end of the pan rim; left and right end of the hood front on seam 1
+ZE=tab([-.72,-.675,-.60,-.575,-.55,-.50,-.24,-.19,-.164,-.144,-.128,-.10,-.05,0,.05,.10,.128,.155,.180,.205,.230,.250,.262,.290],[-.697,-.698,-.699,-.692,-.686,-.684,-.684,-.682,-.680,-.688,-.700,-.716,-.727,-.730,-.7295,-.7300,-.7290,-.7235,-.7140,-.7020,-.6870,-.6745,-.6680,-.6650],.005)
+XA,XL0,XL1=.2620,-.578,-.1700                                 # right end of the pan rim; left and right end of the hood front on seam 1
 def ZB(x): "rear upper corner of the carbon band"; return ZN+zf(x)-(YB(x)-YL)*TA
-def ZF(x): "front row of the top: seam 1, further right the line where the pad begins to roll down to the band"; x=A(x,float); return np.where(x<XA,ZE(x),ZE(XA)+(ZB(x)-ZB(XA)))
-S2=spl([(-.1588,-.945),(-.1545,-.905),(-.1492,-.870),(-.1395,-.822),(-.1275,-.8045),(-.1100,-.7985),(-.05,-.7945),(.05,-.7860),(.1353,-.7750),(.1762,-.7555),(.2234,-.7355),(.2732,-.7215),(.3473,-.7150),(.4224,-.7130),(.4978,-.7120),(.5676,-.7115),(.7100,-.7080)],260)
+
+def _zfr(x): return np.where(x<XA,ZE(x),ZE(XA)+(ZB(x)-ZB(XA)))
+_zx=np.linspace(-.75,.75,3001); _zv=_zfr(_zx); _k=np.arange(-100,101)*.0005; _w=np.exp(-.5*(_k/.015)**2); _w/=_w.sum(); _zs=np.convolve(np.pad(_zv,100,mode='edge'),_w,'valid')
+def BR(x): "how broadly the leather rolls over: tight over the shoulder of the trim, one wide sweep towards the right vent"; x=A(x,float); return smooth(x,.250,.430)*(1-.70*smooth(x,.455,.620))
+def ZF(x):
+    "front row of the top: seam 1, further right the line where the pad begins to roll down to the band; the turn beside the screen is rounded"
+    x=A(x,float); a=smooth(x,.075,.115)*(1-smooth(x,.38,.44)); return _zfr(x)*(1-a)+np.interp(x,_zx,_zs)*a-.034*BR(x)
 def pdist(q,l,chunk=3000):
     "distance of points q to the open polyline l"
     a=l[:-1]; e=l[1:]-a; n2=np.sum(e*e,1); o=np.empty(len(q))
     for i in range(0,len(q),chunk): w=q[i:i+chunk,None]-a[None]; t=np.clip(np.sum(w*e[None],2)/n2,0,1); o[i:i+chunk]=np.sqrt(np.min(np.sum((w-e[None]*t[...,None])**2,2),1))
     return o
-_xs=np.linspace(-.70,XA,420); S1=np.c_[_xs,ZE(_xs)]
+_xs=np.linspace(-.70,XA,420); S1=np.c_[_xs,ZF(_xs)]
 def G1(d): return seam(d,.0012,.0011,.0005)
 def GRV(x,z):
     "pressed seam lines of the top"
     q=np.c_[np.ravel(x),np.ravel(z)]; o=np.zeros(len(q)); 
     m=(q[:,0]<XA+.01)&(q[:,1]>np.interp(q[:,0],S1[:,0],S1[:,1])-.035)
-    if m.any(): o[m]+=G1(pdist(q[m],S1))*(1-smooth(q[m,0],.140,.163))
-    m=np.abs(q[:,1]-np.interp(q[:,0],S2[14:,0],S2[14:,1]))<.03; m|=(q[:,0]<-.10)&(q[:,0]>-.20)&(q[:,1]<-.77)
-    if m.any(): o[m]+=G1(pdist(q[m],S2))
+    if m.any(): o[m]+=G1(pdist(q[m],S1))*(1-smooth(q[m,0],.080,.122))
     return o.reshape(np.shape(x))
-def TOP(x,z): return PADF(x,z)+HOOD(x,z)
+def TOP0(x,z): return PADF(x,z)+HOOD(x,z)
+def _TOP1(x,z): return TOP0(x,z)+np.interp(x,_rx,_rh)*smooth(A(z,float)-np.interp(x,_rx,_rz),-.038,-.001)
+def ZF0(x): "line of the fold before it is opened up"; return ZF(x)+.034*BR(x)
+_rx=np.linspace(.20,.72,105)
+_ty=tab([.16,.22,.30,.38,.47,.56,.72],[.9042,.9032,.8998,.8950,.8915,.8905,.8905],.015)
+_rh=tab(_rx[::4],(smooth(_rx,.22,.31)*np.maximum(0,_ty(_rx)-TOP0(_rx,ZF0(_rx))))[::4],.014)(_rx); _rh[0]=0; _rz=ZF0(_rx)     # the nose of the top falls evenly and is lifted to the upper edge of the right vent, which stands in the leather
+# passenger side: the measured points leave waves of about 1 mm, which grazing light shows as smears; one low polynomial carries the whole field from the screen to the door
+def _pb(x,z,nx=4,nz=3): u=(x-.44)/.28; v=(z+.80)/.13; return np.stack([u**i*v**j for i in range(nx+1) for j in range(nz+1)],-1)
+def _pfit():
+    X,W=np.meshgrid(np.linspace(.15,.715,90),np.linspace(0,1,50)); Z=ZF0(X)+(ZR(X)-ZF0(X))*W; B=_pb(X,Z); w=1+3*(W<.03)*(X>.40)+2*(X<.24)-.85*smooth(W,.03,.06)*(1-smooth(W,.16,.24))*(X>.24); return np.linalg.lstsq((B*w[...,None]).reshape(-1,B.shape[-1]),(_TOP1(X,Z)*w).ravel(),rcond=None)[0]
+_pc=_pfit()
+def TOP(x,z):
+    x,z=np.broadcast_arrays(A(x,float),A(z,float)); k=smooth(x,.15,.33); return _TOP1(x,z)*(1-k)+(_pb(x,z)@_pc)*k
 def TOPG(x,z): x,z=np.broadcast_arrays(A(x,float),A(z,float)); return TOP(x,z)+GRV(x,z)
 def TP(q,g=True): "plan points (x,-z) -> surface"; q=A(q,float); x,z=q[:,0],-q[:,1]; return np.stack([x,TOPG(x,z) if g else TOP(x,z),z],1)
 def TN(q,g=True,e=4e-4):
@@ -111,9 +126,9 @@ def bz2(a,m,b,n):
     "rows of quadratic Bezier curves, a,m,b [k,3] -> [k,n,3] without the first point"
     t=np.linspace(0,1,n+1)[1:][None,:,None]; return (1-t)**2*a[:,None]+2*t*(1-t)*m[:,None]+t*t*b[:,None]
 # --- feet of the hood beside the instrument unit (cluster frame, m): outer edge from the top down, measured from the middle XF of the unit's housing ---------------------
-XF=.0060; _ft=[(.1938,.0100),(.1932,-.0080),(.1905,-.0220),(.1868,-.0330),(.1825,-.0430),(.1777,-.0545),(.1728,-.0650),(.1655,-.0790),(.1580,-.0895),(.1490,-.0968),(.1375,-.1012),(.1245,-.1030)]
+XF=.0060; _ft=[(.1938,.0100),(.1918,-.0060),(.1860,-.0240),(.1793,-.0440),(.1727,-.0640),(.1672,-.0800),(.1640,-.0880),(.1595,-.0945),(.1520,-.0985),(.1420,-.1000),(.1245,-.1008)]
 def FOOT(sg): p=spl(_ft,40); return np.c_[sg*p[:,0]+XF,p[:,1]]
-_ha0=[(.1185,-.1026),(.1115,-.0990),(.1030,-.0930),(.0880,-.0874),(.0620,-.0846),(.0300,-.0838)]             # arch over the column, half
+_ha0=[(.1185,-.1006),(.1115,-.0998),(.1030,-.0980),(.0880,-.0952),(.0620,-.0932),(.0300,-.0926)]             # arch over the column, half
 from dash_core import _sym,_bend,_soft,_ray,_hf
 # --- front edge of the whole top: one rolled leather lip from the left end over the hood down to the pan ------------------------------------------------
 def PANR(x):

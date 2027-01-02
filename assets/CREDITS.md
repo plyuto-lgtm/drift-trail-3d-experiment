@@ -1,5 +1,8 @@
 # Asset credits
 
+## assets/cabin
+Dash, doors, pillars, headliner, console and mirror housings: "BMW M4 f82" by Black Snow on Sketchfab (https://sketchfab.com/3d-models/bmw-m4-f82-8e87379f40fd40dcac0a751e22c1a188), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: cut out, placed, divided and thinned for the game, new materials and baked light, badges left out. Not covered by this project's MIT licence. Steering wheel, instruments, screens, panels for radio and air, seats: self-made.
+
 ## assets/tex
 Sets are `name_a/_n/_m.webp` (_n is OpenGL Y+, _m is R=AO G=roughness B=height). Metres per tile are visual estimates, not scan metadata.
 Where a source had no AO map, AO was derived from height.
@@ -27,6 +30,8 @@ needles atlas sprig boxes (uv, origin top-left, stem at the right end): (0.285,0
 
 ## assets/audio
 `bank.mp3` is one mono sprite cut from CC0 recordings by `tests/audio/build_bank.py`; `bank.json` holds the cut points. The engine, turbo, blow-off, afterfire, wind, tyre scrub, squeal, spray, wipers and all tones are self-made synthesis in `src/audio-worklet.js`. The engine is a live gas model of our own; the idea of the method comes from engine-sim (Ange Yaghi, MIT) and no code of it is used. The steel clang of the guard rail is calculated in the same file. `demo/font.css` holds Inter (The Inter Project Authors, SIL OFL 1.1).
+
+Engine recordings "BMW M4 2014" by Pole Position, from the Sonniss GDC 2020 bundle, licensed, not included in this repository.
 
 | Clips | Source | Author | Licence |
 |---|---|---|---|

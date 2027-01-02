@@ -3,6 +3,7 @@ import subprocess,os,sys,numpy as np
 from PIL import Image
 H=os.path.dirname(os.path.abspath(__file__));T=os.environ.get('VEG_TMP','/tmp/veg');os.makedirs(T,exist_ok=True);W,Hh=4096,2560
 subprocess.check_call(['gcc','-O3','-march=native','-ffast-math','-w','-o',T+'/atlas',H+'/atlas.c','-lm']);subprocess.check_call([T+'/atlas',T])
+subprocess.check_call(['gcc','-O3','-march=native','-ffast-math','-w','-o',T+'/twigs',H+'/twigs.c','-lm']);subprocess.check_call([T+'/twigs',T]) # the spruce cells, from twigs grown in 3D
 a=np.fromfile(T+'/a.raw',np.uint8).reshape(Hh,W,4);n=np.fromfile(T+'/n.raw',np.uint8).reshape(Hh,W,4)
 b=Image.open(H+'/../../assets/tex/bark_a.webp').convert('RGB');b=b.crop((0,0,b.width//2,b.height)).resize((256,512),Image.LANCZOS);a[1536:2048,768:1024,:3]=np.asarray(b);a[1536:2048,768:1024,3]=255;n[1536:2048,768:1024]=(128,128,0,255)
 a.tofile(T+'/a.raw');n.tofile(T+'/n.raw')

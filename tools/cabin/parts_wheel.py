@@ -2,6 +2,7 @@
 Numbers were measured in image 5 rectified to the wheel plane; the hub group sits 11 mm below the axis as in the image, which also frees the dials.
 Own contours: pods end in a plain round nose with key joints concentric to the hub, the trim frame of the lower spoke has a long soft shoulder and a rounded foot."""
 from kit import *
+from kit import _patch
 from dash_core import WF,CO
 W='wheel'; YC=.001; RO=.1875; AR,BR=.0160,.0168              # rim: centre height, outer radius, half width and half depth of the section
 HC=A([0,-.011]); HR=.0712; SI,SO=.0745,.0790                 # hub centre and radius, silver collar inner and outer radius
@@ -12,7 +13,7 @@ def pol(r,a): a=np.radians(a); return HC+np.stack([r*np.cos(a),r*np.sin(a)],-1)*
 def sdf(poly,v):
     "signed distance to a closed polygon, inside negative"
     e=np.roll(poly,-1,0)-poly; w=v[:,None]-poly[None]; t=np.clip((w*e).sum(2)/np.maximum((e*e).sum(1),1e-18),0,1); d=np.linalg.norm(w-e*t[...,None],axis=2).min(1); return d*np.where(inpoly(poly,v),-1,1)
-def skin(name,outer,mat,t,bev,hole=None,hbev=.0006,segs=4,grid=.0035,step=.003,bend=None,crease=30,M=WF,part=W,wall=None,back=False,mir=False):
+def skin(name,outer,mat,t,bev,hole=None,hbev=.0006,segs=4,grid=.0035,step=.003,bend=None,crease=30,M=WF,part=W,wall=None,back=False,mir=False,extra=None):
     """like kit.plate, but the edge radius may change along the outline: bev and hbev are numbers or functions of the outline points. bend maps (x,y,height over the skin) to 3D"""
     L=[densify(ccw(outer),step)]+([densify(ccw(hole),step)[::-1]] if hole is not None else []); an=np.linspace(0,np.pi/2,segs+1); V=[];F=[];n=0;cap=[]
     for q,l in enumerate(L):
@@ -24,6 +25,8 @@ def skin(name,outer,mat,t,bev,hole=None,hbev=.0006,segs=4,grid=.0035,step=.003,b
     lo,hi=P2.min(0),P2.max(0); g=np.stack(np.meshgrid(np.arange(lo[0]+grid/2,hi[0],grid),np.arange(lo[1]+grid/2,hi[1],grid*.866)),-1); g[1::2,:,0]+=grid/2; g=g.reshape(-1,2); k=inpoly(R[0],g)
     for h in R[1:]: k&=~inpoly(h,g)
     g=g[k]; g=g[np.min(np.linalg.norm(g[:,None]-P2[None],axis=2),1)>grid*.5] if len(g) else g
+    if extra is not None:      # own points along a shape in the face, in place of the grid there, so that the triangles follow it
+        g=g[np.min(np.linalg.norm(g[:,None]-extra[None],axis=2),1)>grid*.45]; x=extra[inpoly(R[0],extra)]; g=np.r_[g,x[np.min(np.linalg.norm(x[:,None]-P2[None],axis=2),1)>.0007]]
     r=delaunay_2d_cdt([Vector(q) for q in np.concatenate([P2,g])],e,[],0,1e-7); vo=A([tuple(v) for v in r[0]]); tr=A([f for f in r[2] if len(f)==3]); c=vo[tr].mean(1); k=inpoly(R[0],c)
     for h in R[1:]: k&=~inpoly(h,c)
     tr=tr[k]; a,b=vo[tr[:,1]]-vo[tr[:,0]],vo[tr[:,2]]-vo[tr[:,0]]; ar=a[:,0]*b[:,1]-a[:,1]*b[:,0]; tr=tr[np.abs(ar)>1e-12]; ar=ar[np.abs(ar)>1e-12]; tr[ar<0]=tr[ar<0][:,::-1]
@@ -46,8 +49,20 @@ def nose(x0,x1,yt0,yt1,yb0,yb1,n=2.0,L=.040,k=26):
     "upper edge, round nose, lower edge: two nearly straight flanks that close in a superellipse"
     a=np.linspace(np.pi/2,-np.pi/2,2*k+1); c=np.cos(a)**(2/n); s=np.abs(np.sin(a))**(2/n)*np.sign(np.sin(a)); xm=x1-L; x=xm+(x1-xm)*c; g=np.where(s>0,s*(yt1-BY),s*(BY-yb1)); up=np.linspace(x0,xm,10,endpoint=False)
     return np.r_[np.c_[up,yt0+(yt1-yt0)*(up-x0)/(xm-x0)],np.c_[x,BY+g],np.c_[up[::-1],yb0+(yb1-yb0)*(up[::-1]-x0)/(xm-x0)]]
-PF=ccw(nose(.0790,.1520,.0168,.0142,-.0440,-.0408,1.92,.042)); GO=nose(.0800,.1420,.0112,.0086,-.0388,-.0356,1.92,.038)
-_a=np.linspace(31,-31,21); _in=pol(.0884,_a); GI=ccw(np.r_[GO[(GO[:,0]>.0866)],_in[(_in[:,1]<.0106)&(_in[:,1]>-.0382)][::-1]])      # key field, inner side concentric to the hub
+PF=ccw(nose(.0790,.1520,.0168,.0142,-.0440,-.0408,1.92,.042))
+def ph(p):
+    "points measured on the reference photos of the pods (right pod, 4x enlarged pixels) -> wheel plane; the left pod is the mirror image"
+    p=A(p,float); return np.stack([.0884+(p[...,0]-170)*.0000382,BY+(660-p[...,1])*.0000382],-1)
+def arcx(r,y): return HC[0]+np.sqrt(r*r-(y-HC[1])**2)                           # inner ends: concentric to the hub
+def smooth(p,n):
+    "one soft curve through measured points (photo pixels or metres)"
+    return spl(A(p,float),n)
+BARU=smooth([(172,402),(390,409),(600,418),(850,431),(1100,446),(1300,470),(1450,492),(1555,522),(1612,556),(1640,606),(1644,652)],36)            # upper half of the silver bar, into its round end
+BARL=smooth([(190,918),(400,914),(600,909),(850,896),(1100,878),(1300,854),(1450,818),(1560,788),(1618,748),(1643,700),(1644,652)],36)
+BAR=np.r_[BARU,BARL[::-1][1:]]
+_a=np.linspace(31,-31,21); _in=pol(.0884,_a); _o=ph(smooth([(140,20),(390,32),(640,48),(830,72),(1005,103),(1215,157),(1367,243),(1487,360),(1577,480),(1645,550),(1672,650),(1650,755),(1578,825),(1492,945),(1360,1118),(1212,1207),(1005,1272),(830,1306),(645,1335),(390,1342),(140,1346)],84))
+GI=np.r_[_o,_in[(_in[:,1]<_o[0,1]-.002)&(_in[:,1]>_o[-1,1]+.002)][::-1]]; GI=ccw(fillet(GI,[.0018 if i in (0,len(_o)-1) else 0 for i in range(len(GI))],5))          # key field round the four keys and the bar
+PFS=ccw(nose(.0790,.1520,.0168,.0142,-.0440,-.0408,1.92,.042,34))                        # the same outline as PF, finer, for the frame itself
 zp=lambda x:-.0012+(np.abs(x)-.088)*.105                                         # pod plane, rises gently to the rim
 # ---- rim -------------------------------------------------------------------------------------------------------------------------------------------
 SEAMU=(43.,137.); ST=(156.2,163.8); SM=160.                                      # upper cross seams; two fine rows on the inner edge (0 outward, 90 to the driver) and the closing seam
@@ -127,40 +142,65 @@ def trim():
     sl=np.r_[[[.0080,-.0760]],B[al.size-1::3]+[.0012,0],[[.0012,-.1575]]]; plate('slot_floor',np.r_[sl,(sl*[-1,1])[::-1]],'rubber',.0015,bevel=.0002,segs=1,part=W,M=WF@trans(0,0,-.0135),grid=.012,back=False)
     a=np.radians(np.linspace(-208,28,60)); G=np.stack([np.stack([HC[0]+r*np.cos(a),HC[1]+r*np.sin(a),0*a+z],1) for r,z in ((SO+.0012,-.0040),(SI-.0002,-.0062),(HR-.004,-.0072))],1); g=Surf(G); g.toward((0,0,2.)); g.mesh('hub_gap','rubber',W,M=WF)
 # ---- thumb pods ------------------------------------------------------------------------------------------------------------------------------------
-def hb(x): "half height of the bar"; return np.interp(x,[.0880,.1050,.1230,.1420],[.0099,.0086,.0069,.0050])
 def ribbed(name,R,x0,x1,n,dep,K,mat='rubber'):
-    "ribbed roller along local x"
-    a=np.arange(n*6)/(n*6)*2*np.pi; r=R-dep*np.clip(1.6*np.cos(a*n)-.4,-1,1)*.5-dep*.5; xs=A([x0,x0+.0004,x0+.0011,x1-.0011,x1-.0004,x1]); k=A([.86,.95,1,1,.95,.86]); P=np.stack([np.broadcast_to(xs[:,None],(6,len(a))),r[None]*k[:,None]*np.cos(a)[None],r[None]*k[:,None]*np.sin(a)[None]],-1)
+    "smooth roller along local x with n narrow grooves round it, one of them 10 degrees above the middle of the face"
+    g=2*np.pi/n; a=(np.radians(80)+g*(np.arange(n)[:,None]+A([-.5,-.22,-.13,-.06,.06,.13,.22]))).reshape(-1); d=(a-np.radians(80)+g/2)%g-g/2; r=R-dep*np.clip((.20*g-np.abs(d))/(.17*g),0,1); xs=A([x0,x0+.0004,x0+.0012,x1-.0012,x1-.0004,x1]); k=A([.86,.95,1,1,.95,.86]); P=np.stack([np.broadcast_to(xs[:,None],(6,len(a))),r[None]*k[:,None]*np.cos(a)[None],r[None]*k[:,None]*np.sin(a)[None]],-1)
     s=Surf(P,cv=True); s.outward(P.mean(1,keepdims=True)); s.mesh(name,mat,W,M=WF@K,crease=40)
+def keys():
+    "outlines of the four keys of the right pod (inner top, outer top, inner bottom, outer bottom) and the crest of the soft fold of the outer ones"
+    g=16; up=lambda x:np.interp(x,BARU[:,0],BARU[:,1])-g; lo=lambda x:np.interp(x,BARL[:,0],BARL[:,1])+g
+    def inner(Ya,Yb):
+        "inner end from Ya to Yb (photo pixels), on the arc round the hub"
+        p=ph([(170,Ya),(170,Yb)]); y=np.linspace(p[0,1],p[1,1],8); return np.c_[arcx(.0884,y),y]
+    def poly(parts):
+        p=np.concatenate([q for q,_ in parts]); r=np.concatenate([np.broadcast_to(r,(len(q),)) for q,r in parts]); o=fillet(p,r,5); return ccw(o[np.linalg.norm(o-np.roll(o,1,0),axis=1)>2e-4])
+    def run(x0,x1,f,n): x=np.linspace(x0,x1,n); return ph(np.c_[x,f(x)])
+    def ends(q,a=.0011,b=.0011): r=np.zeros(len(q)); r[0]=a; r[-1]=b; return (q,r)
+    def pts(l,r): return (ph(l),A(r,float)*.001)
+    def curve(l,a,b,n=20): return ends(ph(smooth(l,n)),a,b)
+    ti=poly([ends(inner(up(172),42),.001,.0013),pts([(640,68)],[1.0]),ends(run(832,210,up,10),.0009,0)])
+    to=poly([curve([(668,72),(830,95),(1000,130),(1180,177),(1330,257),(1448,368),(1547,494)],.001,.0007),ends(run(1500,864,up,11),0,.0009)])
+    bi=poly([ends(run(212,826,lo,10),0,.0009),pts([(628,1308)],[1.0]),ends(inner(1322,lo(190)),.0013,.001)])
+    bo=poly([ends(run(856,1500,lo,11),.0009,0),curve([(1548,822),(1466,935),(1342,1092),(1205,1183),(1005,1249),(830,1286),(655,1310)],.0007,.001)])
+    rt=ph(smooth([(800,124),(955,152),(1100,190),(1235,258),(1345,347),(1430,435),(1490,510)],60)); rb=ph(smooth([(800,1250),(955,1220),(1100,1185),(1235,1120),(1345,1027),(1430,917),(1492,820)],60))
+    return [(ti,None),(to,rt),(bi,None),(bo,rb)]
+def fold(p,line):
+    "height of the soft fold: a low crest along `line`, its flank towards the middle of the key longer than the outer one, dying away at both ends"
+    d=np.diff(line,axis=0); L=np.linalg.norm(d,axis=1); w=p[:,None]-line[None,:-1]; t=np.clip((w*d).sum(2)/(L*L),0,1); r=np.linalg.norm(w-d*t[...,None],axis=2); i=r.argmin(1); n=np.arange(len(p))
+    a=(np.r_[0,np.cumsum(L)][i]+t[n,i]*L[i])/L.sum(); mid=A([.105,BY]); inner=((p-mid)**2).sum(1)<((line[i]+d[i]*t[n,i,None]-mid)**2).sum(1)
+    return .00060*np.exp(-(r[n,i]/np.where(inner,.0017,.0011))**2)*sm(a,.0,.32)*sm(1-a,.0,.28)
 def pods():
-    "soft black frame with a round nose, recessed key field with 2 x 2 dark keys, tapered satin bar with a ribbed roller"
-    T=lambda l:(lambda V:np.c_[V[:,:2],V[:,2]+l+zp(V[:,0])]); hx=.1128; ox0,ox1,oy=.0994,.1218,.0066; bx0,bx1,by=.1036,.1210,.0061
-    up=GO[:np.argmin(np.abs(GO[:,1]-BY))+1]; lo=GO[np.argmin(np.abs(GO[:,1]-BY)):][::-1]; yu=lambda x:np.interp(x,up[:,0],up[:,1]); yl=lambda x:np.interp(x,lo[:,0],lo[:,1]); arcx=lambda r,y:HC[0]+np.sqrt(r*r-(y-HC[1])**2); g=.00045
-    def cell(r0,r1,sd):
-        "key between two arcs round the hub, the bar and the outline of the field"
-        yo=yu if sd>0 else yl; bar=lambda x:BY+sd*(hb(x)+g+.0002); ys=np.linspace(0,1,9); X0=[];
-        def side(r):
-            x=r; 
-            for _ in range(20): x=arcx(r,BY+sd*.012)
-            y0,y1=bar(x),yo(x)-sd*g*1.6; y=y0+(y1-y0)*ys; return np.c_[arcx(r,y),y]
-        a=side(r0)
-        if r1: b=side(r1); x=np.linspace(a[-1,0],b[-1,0],12)[1:-1]; tp=np.c_[x,yo(x)-sd*g*1.6]; x=np.linspace(b[0,0],a[0,0],12)[1:-1]; bt=np.c_[x,bar(x)]; return ccw(np.r_[a,tp,b[::-1],bt])
-        x=np.linspace(a[-1,0],.1418,140); t=yo(x)-sd*g*1.6; b=bar(x); k=np.argmax((t-b)*sd<.0012) or 139; x=x[:k]; x_=x[::6]; return ccw(np.r_[a,np.c_[x_[1:],yo(x_[1:])-sd*g*1.6],[[x[-1]+.0004,(t[k-1]+b[k-1])/2]],np.c_[x_[::-1][:-1],bar(x_[::-1][:-1])]])
+    "soft black frame with a round nose, recessed key field with 2 x 2 dark keys round a tapered satin bar with a ribbed roller and an engraved word (reference photos of both pods)"
+    T=lambda l:(lambda V:np.c_[V[:,:2],V[:,2]+l+zp(V[:,0])]); K=keys(); loop=lambda p:ccw(fillet(ph(p),.0011,4))
+    top=loop([(462,462),(1098,474),(1098,848),(462,866)]); bot=loop([(562,492),(1058,496),(1058,826),(562,834)]); bar=ccw(fillet(ph(BAR),[.0008 if i in (0,len(BAR)-1) else 0 for i in range(len(BAR))],5))
+    x0,x1=ph([(578,660),(1045,660)])[:,0]; yr=ph([(0,662)])[0,1]; xm=(x0+x1)/2; Nz=lambda sg:(-.105*sg,0,1.)
     for sg in (1,-1):
         mi=sg<0; q=dict(mir=mi)
-        skin('pod_frame',PF,'satin',.0300,lambda l:.0036-.0014*sm(l[:,0],.128,.146),hole=GI,hbev=.0009,segs=4,bend=T(.0030),grid=.005,step=.0032,crease=42,**q)
-        skin('pod_floor',inset(GI,-.0008),'rubber',.0012,.0001,segs=1,bend=T(-.0030),grid=.012,step=.006,**q)
-        x=np.linspace(.0986,.1366,18); e=np.radians(np.linspace(80,-80,9)); tip=np.c_[.1366+.0036*np.cos(e),BY+hb(.1366)*np.sin(e)/np.sin(e[0])]; bar=np.r_[np.c_[x,BY+hb(x)],tip[1:-1],np.c_[x[::-1],BY-hb(x[::-1])]]; ho=rrect(ox1-ox0,2*oy,.0016,4)+[(ox0+ox1)/2,BY]; bo=rrect(bx1-bx0,2*by,.0016,4)+[(bx0+bx1)/2,BY]
-        skin('pod_bar',bar,'knurl',.0050,.0008,hole=ho,hbev=.0002,segs=3,bend=T(.0023),grid=.005,step=.003,crease=26,**q); mx=lambda p,z:np.c_[p*[sg,1],np.full(len(p),z)+zp(p[:,0])]; L=[mx(ccw(ho),.0021),mx(ccw(bo),.0001),mx(ccw(bo),-.0040)]; L=L if sg>0 else [l[::-1] for l in L]; loft('pod_well',L,'knurl',WF,W,crease=24)
-        x=np.linspace(0,1,7); ya=BY+(x-.5)*2*hb(.0905)*.985; inr=np.c_[arcx(.0893,ya),ya]; inn=np.r_[inr,[[.0979,BY+hb(.0979)]],[[.0979,BY-hb(.0979)]]]; skin('pod_bar',inn,'knurl',.0040,.0007,segs=2,bend=lambda V:np.c_[V[:,:2],V[:,2]+.0022+zp(V[:,0])-.30*(.0986-V[:,0])],grid=.004,step=.003,crease=26,**q)
-        c=mx(ccw(bo),-.0040); c=c if sg>0 else c[::-1]; loft('pod_dark',[c,(c-c.mean(0))*[.5,.5,1]+c.mean(0)],'rubber',WF,W,cap=c.mean(0)); xm=(bx0+bx1)/2; ln=(bx1-bx0)/2-.0004; ribbed('roller',.0076,-ln,ln,15,.0011,frame((sg*xm,BY,zp(xm)-.0042),(-.105*sg,0,1.)))
-        for (r0,r1,sd),ic in zip(((.0893,.1112,1),(.1122,None,1),(.0893,.1112,-1),(.1122,None,-1)),('voice','next','phone','volup') if sg>0 else ('cruise','limit','res','menu')):
-            c=cell(r0,r1,sd); c=c[np.linalg.norm(c-np.roll(c,1,0),axis=1)>2.5e-4]; m_=(c.max(0)+c.min(0))/2; F2=WF@frame((sg*m_[0],m_[1],zp(m_[0])-.0010),(-.105*sg,0,1.)); ce=c.mean(0)-m_
-            l=(c-m_)*[sg,1]; key(l,F2,ic,ce*[sg,1])
-def key(l,M,ic,ce):
-    "slightly crowned key with a clean rounded edge; the icon sits on its visual middle"
+        skin('pod_frame',PFS,'satin',.0300,lambda l:.0036-.0014*sm(l[:,0],.128,.146),hole=GI,hbev=.0009,segs=3,bend=T(.0030),grid=.0055,step=.0028,crease=50,**q)
+        skin('pod_floor',inset(GI[::2],-.0012),'rubber',.0012,.0001,segs=1,bend=T(-.0030),grid=.012,step=.006,**q)
+        skin('pod_bar',bar,'turned',.0050,.0009,hole=top,hbev=.0003,segs=3,bend=T(.0023),grid=.0055,step=.0032,crease=50,**q)
+        mx=lambda p,z:np.c_[p*[sg,1],np.full(len(p),z)+zp(p[:,0])]; a_,b_=top,bot; n=48
+        def even(l): d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(np.r_[l,l[:1]],axis=0),axis=1))]; c=l.mean(0); ang=np.arctan2(*(np.r_[l,l[:1]]-c).T[::-1]); o=np.argsort(ang[:-1]); t=np.linspace(-np.pi,np.pi,n,endpoint=False); return np.stack([np.interp(t,ang[:-1][o],l[o,i],period=2*np.pi) for i in (0,1)],1)
+        a_,b_=even(top),even(bot); L=[mx(a_,.0021),mx(b_,.0001),mx(b_,-.0040)]; L=L if sg>0 else [l[::-1] for l in L]; loft('pod_well',L,'turned',WF,W,crease=24)
+        c=mx(b_,-.0040); c=c if sg>0 else c[::-1]; loft('pod_dark',[c,(c-c.mean(0))*[.5,.5,1]+c.mean(0)],'rubber',WF,W,cap=c.mean(0)); ln=(x1-x0)/2; ribbed('roller',.0073,-ln,ln,13,.00040,frame((sg*xm,yr,zp(xm)-.0042),Nz(sg)))
+        # the word in the metal at the outer end: dark, never lit
+        e=A([(ph([(1100,660)])[0,0]+ph([(1644,660)])[0,0])/2,yr]); glyph('emode' if sg>0 else 'emres',.0136,.0136,WF@frame((sg*e[0],e[1],zp(e[0])+.00238),Nz(sg)),W)
+        for (c,ridge),(ic,at) in zip(K,(('voice',(447,222)),('keyplus',(1040,282)),('keyphone',(440,1120)),('keyminus',(1025,1062))) if sg>0 else (('m1',(433,212)),('set',(1050,300)),('m2',(408,1122)),('cruise',(1010,1075)))):
+            m_=(c.max(0)+c.min(0))/2; F2=WF@frame((sg*m_[0],m_[1],zp(m_[0])-.0010),Nz(sg)); key((c-m_)*[sg,1],F2,ic,(ph([at])[0]-m_)*[sg,1],ridge,m_,sg,{'set':.0112,'m1':.0116,'m2':.0116,'cruise':.0100}.get(ic,.0090))
+def key(l,M,ic,ce,ridge=None,c0=(0,0),sg=1,isz=.0090):
+    "slightly crowned key with a clean rounded edge; ce = middle of the icon; ridge = crest of the soft fold along the curved outer end, pressed up out of the key face itself"
     H=.0024; o=ccw(l); hw=np.ptp(o,axis=0)/2; zc=lambda x,y:H+.0006*(1-np.clip((x/hw[0])**2,0,1)*.5-np.clip((y/hw[1])**2,0,1)*.5)
-    skin('key',o,'satin',.0040,.0007,segs=3,grid=.0045,step=.0030,crease=36,M=M,bend=lambda V:np.c_[V[:,:2],V[:,2]+zc(V[:,0],V[:,1])]); glyph(ic,.0070,.0070,M@trans(ce[0],ce[1],H+.00066),W)
+    up=lambda x,y:0*x if ridge is None else fold(np.c_[np.ravel(x)*sg+c0[0],np.ravel(y)+c0[1]],ridge).reshape(np.shape(x)); top=lambda x,y:zc(x,y)+up(x,y)
+    ex=None
+    if ridge is not None:
+        q=(ridge-c0)*[sg,1]; arc=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; t=np.linspace(0,arc[-1],int(arc[-1]/.0014)+1); q=np.stack([np.interp(t,arc,q[:,i]) for i in (0,1)],1); nn=nrm(np.gradient(q,axis=0))[:,::-1]*[-1,1]; nn*=np.sign((nn*-q).sum(1).mean())      # nn points to the middle of the key
+        ex=np.concatenate([q+nn*o_ for o_ in (-.0015,-.0009,-.00042,0,.0006,.0013,.0021,.0030)])
+    skin('key',o,'satin',.0040,.0007,segs=3,grid=.0045 if ridge is None else .0035,step=.0025 if ridge is None else .0018,extra=ex,crease=50,M=M,bend=lambda V:np.c_[V[:,:2],V[:,2]+top(V[:,0],V[:,1])])
+    if ridge is not None:      # exact normals on the face, so the light runs over the fold without blotches
+        d=OUT[-1]; R=M[:3,:3]; p=(d['V']-M[:3,3])@R; n=d['N']@R; e=1e-5; x,y=p[:,0],p[:,1]; face=(n[:,2]>.55)&(np.abs(p[:,2]-top(x,y))<2e-5)
+        g=np.c_[-(top(x+e,y)-top(x-e,y))/(2*e),-(top(x,y+e)-top(x,y-e))/(2*e),np.ones(len(x))]; d['N']=np.where(face[:,None],nrm(g)@R.T,d['N'])
+    if ridge is None: glyph(ic,isz,isz,M@trans(ce[0],ce[1],H+.00068),W)
+    else: _patch(ic,isz,M@trans(ce[0],ce[1],0),W,'glyph',lambda x,y:top(x+ce[0],y+ce[1])+.00012,8)
 # ---- hub -------------------------------------------------------------------------------------------------------------------------------------------
 def hub():
     "plain round cushion: softly domed, one round dish with a clear edge, rounded shoulder"
@@ -178,13 +218,14 @@ def emblem():
 # ---- shift paddles ---------------------------------------------------------------------------------------------------------------------------------
 def paddles():
     "shift paddles after the reference crops: a fin behind each spoke: nearly straight inner edge, outer edge swinging in to a pointed tip beside the hub, broad soft grey bevel along the outer edge; nothing shows below the spoke"
-    I=spl([(.1150,-.006),(.1146,.012),(.1134,.030),(.1118,.046),(.1100,.0618)],34); O=spl([(.1366,-.006),(.1363,.011),(.1348,.0280),(.1316,.0430),(.1266,.0536),(.1186,.0606),(.1110,.0640)],34); n=len(I); q=np.linspace(0,1,n)
-    k=np.r_[np.linspace(0,.82,15),.88,.92,.95,.97,.985,1]; I,O=[np.stack([np.interp(k,q,e[:,i]) for i in (0,1)],1) for e in (I,O)]; e=O-I; w=np.linalg.norm(e,axis=1); u=e/w[:,None]; bw=np.minimum(.0034,w*.42); z=-.0405+.0042*np.clip((I[:,1]+O[:,1])/2/.062,0,1)**2
-    row=lambda d,h:np.c_[I+u*np.asarray(d)[:,None],z+h]; f=w-bw; one=np.ones(len(k)); L=[row(0*one,-.0034),row(0*one,-.0008),row(np.minimum(.0002,w*.1),-.00025),row(np.minimum(.0008,w*.2),-.0000),row(f*.30,-.0005),row(f*.55,-.0007),row(f*.80,-.0005),row(f-.0003,-.0001),row(f,-.0000),row(f+bw*.12,-.00015),row(f+bw*.50,-.0009),row(f+bw*.88,-.0019),row(w,-.0024),row(w-.0004,-.0034)]
+    I=spl([(.1178,-.006),(.1160,.012),(.1140,.030),(.1124,.044),(.1112,.056),(.1106,.0640)],120); O=spl([(.1385,-.006),(.1368,.012),(.1334,.028),(.1300,.042),(.1253,.052),(.1193,.0596),(.1112,.0640)],120); n=len(I); q=np.linspace(0,1,n)
+    k=np.r_[np.linspace(0,.82,21),np.linspace(.84,.96,6),.972,.984,.993,1]; I,O=[np.stack([np.interp(k,q,e[:,i]) for i in (0,1)],1) for e in (I,O)]; e=O-I; w=np.linalg.norm(e,axis=1); u=e/w[:,None]; bw=np.minimum(.0015,w*.42); z=-.0405+.0042*np.clip((I[:,1]+O[:,1])/2/.062,0,1)**2
+    row=lambda d,h:np.c_[I+u*np.asarray(d)[:,None],z+h]; f=w-bw; one=np.ones(len(k)); L=[row(0*one,-.0034),row(0*one,-.0008),row(np.minimum(.0002,w*.1),-.00025),row(np.minimum(.0008,w*.2),-.0000),row(np.maximum(f*.30,np.minimum(.0008,w*.2)),-.0005),row(f*.55,-.0007),row(f*.80,-.0005),row(np.maximum(f-.0003,f*.9),-.0001),row(f,-.0000),row(f+bw*.12,-.00015),row(f+bw*.50,-.0009),row(f+bw*.88,-.0019),row(w,-.0024),row(w-.0004,-.0034)]
     P=np.stack(L,1); MIR=np.diag([-1.,1,1,1])
     for p,M in (('padR',WF),('padL',WF@MIR)):
-        s=Surf(P,cv=True); s.outward(P.mean(1,keepdims=True)-[0,0,.004]); s.mesh('paddle','satin',p,M=M,crease=34,matfn=lambda U,V,C:np.where((V>8)&(V<12),MI['anod'],MI['satin'])); t=P[-1]; add('paddle',np.r_[t,[t.mean(0)]],[(j,(j+1)%len(t),len(t)) for j in range(len(t))],'anod',p,M=M)
-    for sg,p,ic in ((1,'padR','plus'),(-1,'padL','minus')): glyph(ic,.0072,.0072,WF@trans(sg*.1222,.0305,-.0405+.0042*.24+.00035),p); rbox('pad_arm',(.050,.020,.008),.003,'satin',M=WF@trans(sg*.090,-.012,-.0480),part=p,seg=2)
+        s=Surf(P,cv=True); s.outward(P.mean(1,keepdims=True)-[0,0,.004]); s.mesh('paddle','anod',p,M=M,crease=34,matfn=lambda U,V,C:np.where((V>8)&(V<12),MI['turned'],MI['anod']))   # dark metal blade, bright satin silver along the outer edge; t=P[-1]; add('paddle',np.r_[t,[t.mean(0)]],[(j,(j+1)%len(t),len(t)) for j in range(len(t))],'anod',p,M=M)
+    zf=lambda y:-.0405+.0042*(y/.062)**2+.0003
+    for sg,p,ic in ((1,'padR','plus'),(-1,'padL','minus')): _patch(ic,.0100,WF@trans(sg*.1205,.0390,0),p,'glyph',lambda x,y:zf(y+.0390),4); rbox('pad_arm',(.050,.020,.008),.003,'satin',M=WF@trans(sg*.090,-.012,-.0480),part=p,seg=2)
 def column():
     zz=A([-.050,-.052,-.058,-.073,-.12,-.18,-.24,-.30,-.38]); a=A([.036,.0425,.0465,.0490,.051,.052,.053,.053,.053]); b=A([.033,.0385,.0420,.0440,.046,.047,.048,.048,.048])
     P=np.stack([np.c_[sell(p,q,2.7,64)+[0,-.004],np.full(64,z)] for z,p,q in zip(zz,a,b)],1); s=Surf(P,cu=True); s.outward(P.mean(0,keepdims=True)); s.mesh('column','satin',M=WF,crease=45); lathe('col_gap',[(.047,-.066),(.030,-.053)],'rubber',M=WF,seg=40)

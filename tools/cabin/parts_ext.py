@@ -32,6 +32,5 @@ def build():
     # door belt outside + mirrors
     zz=np.linspace(-.86,.50,40)
     for sg,M in SIDES:
-        T=np.eye(4) if sg>0 else MIR
+        T=np.eye(4) if sg>0 else MIR; M=T@trans(.064,0,0)
         P=[np.stack([A([.708,.720,.730,.752,.80,.85,.895,.905]),A([.918,.9200,.9130,.8960,.8640,.8340,.790,.68]),np.full(8,q)],1) for q in zz]; Surf(A(P)).toward((3,3,0)).mesh('belt_out','paint',X,M=M); tube('belt_seal',[(.7055,.921,q) for q in zz],.0042,'rubber',X,M=M,seg=8)
-    import parts_mirror; parts_mirror.build()

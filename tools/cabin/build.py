@@ -9,7 +9,7 @@ def make(which):
     return cat()
 if __name__=='__main__':
     import parts_dash as pd, parts_wheel as pw
-    which=(sys.argv[1] if len(sys.argv)>1 else 'dash,cluster,stack,wheel,cabin,ext').split(',')
+    which=(sys.argv[1] if len(sys.argv)>1 else 'm4,wheel,ext').split(',')
     o=make(which); piv={k:v.tolist() for k,v in pd.PIV.items()}; piv['wheel']=pw.WF.tolist()
     nm=sorted({d['name'] for d in OUT}); np.save(CAB+'/nid.npy',np.concatenate([np.full(len(d['V']),nm.index(d['name']),np.int32) for d in OUT])); json.dump(nm,open(CAB+'/names.json','w'))
     np.savez(CAB+'/mesh.npz',**o); json.dump(piv,open(CAB+'/piv.json','w'))

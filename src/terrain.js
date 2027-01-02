@@ -11,7 +11,7 @@ import Water from './water.js';
 import * as WG from './wgsl/terrain.js';
 const { PACK_WGSL, groundWGSL } = WG;
 const N = 2048, STRIP_FAR = 880, CH = 32, LODS = [{ rows: 64, cols: 84, far: 62 }, { rows: 32, cols: 60, far: 210 }, { rows: 10, cols: 34, far: STRIP_FAR }];
-const LODR = l => l < 1.5 ? 2.8 : 5.2; // patch range in patch sizes, same as lod_range in the shader: far relief keeps ~20 m cells so skylines stay crisp
+const LODR = l => l < 1.5 ? 2.8 : 3.9; // patch range in patch sizes, same as lod_range in the shader: far relief keeps ~20 m cells so skylines stay crisp
 const wrapD = v => v - WORLD * Math.floor(v / WORLD + .5), mod = (a, n) => ((a % n) + n) % n;
 const CAS = [14, 55, 240], SH = Math.hypot(SUN_DIR[0], SUN_DIR[2]), LU = [-SUN_DIR[2] / SH, SUN_DIR[0] / SH], LV = [-SUN_DIR[0] * SUN_DIR[1] / SH, SH, -SUN_DIR[2] * SUN_DIR[1] / SH]; // sun cascades: half sizes and the two axes across the light
 const half = v => { if (v === 0) return 0; const s = v < 0 ? 0x8000 : 0, a = Math.abs(v), e = Math.floor(Math.log2(a)); if (e < -14) return s; return s | ((e + 15) << 10) | Math.min(1023, Math.round((a / 2 ** e - 1) * 1024)); };

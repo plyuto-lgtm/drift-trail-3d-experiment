@@ -88,7 +88,7 @@ SW,SH=.2550,.0985; SCF=frame((CX+.0040,.9035+SH/2*np.cos(D2(11)),-.6745-SH/2*np.
 # --- vent frames after images 8, 10, 11: outlines [BL,BR,TR,TL] in the plane of the band, x, y up from the line; all stand on the silver line (its upper edge is at .0058)
 VY0,VY1,VY2=.0076,.0750,.0666                                                           # foot, top of the centre frame, top of the outer frames
 VC=[(-.1703,VY0),(.1703,VY0),(.1566,VY1),(-.1566,VY1)]; VRC=[.0045,.0045,.0150,.0150]
-VX=lambda sg:[(-(XE-.008),VY0),(-.5580,VY0),(-.5715,VY2),(-(XE-.008)+.0250,VY2)] if sg<0 else [(.4755,VY0),(XE-.022,VY0),(XE-.047,VY2),(.4930,VY2)]       # world x
+VX=lambda sg:[(-(XE-.008),VY0),(-.5580,VY0),(-.5715,VY2),(-(XE-.008)+.0250,VY2)] if sg<0 else [(.5375,VY0),(XE-.022,VY0),(XE-.047,VY2),(.5520,VY2)]       # world x
 VRS=lambda sg:[.0040,.0040,.0110,.0080] if sg<0 else [.0040,.0040,.0080,.0120]
 CV=SF@trans(0,0,.0010); CVO=fillet(VC,VRC,9)
 def side_vent(sg):

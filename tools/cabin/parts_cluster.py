@@ -9,7 +9,7 @@ def _outer():
     "closed outline of the hood front: seam 1 over the top, the feet, the lower edge with the arch over the column; ccw"
     x=np.linspace(XL1,XL0,260); S=xf(CIv,np.stack([x,TOP(x,ZE(x)),ZE(x)],1)); r=FOOT(1); l=FOOT(-1)[::-1]; a=A(_dt._ha0); lo=np.r_[[(l[0,0],l[0,1])],a*[-1,1]+[XF,0],(a*[1,1]+[XF,0])[::-1][1:],[(r[-1,0],r[-1,1])]]
     return np.concatenate([S[:,:2],l[::-1],lo[1:-1],r[::-1]]),(S[:,0],S[:,2],x)
-FIN=[(0,.0830),(.040,.0815),(.076,.0765),(.097,.0700),(.117,.0600),(.135,.0475),(.1505,.0335),(.1610,.0200),(.1655,.0070),(.1637,-.0070),(.1575,-.0240),(.1495,-.0420),(.1400,-.0585),(.1310,-.0665),(.1190,-.0692),(.060,-.0694),(0,-.0694)]
+FIN=[(0,.0830),(.040,.0815),(.076,.0765),(.097,.0700),(.117,.0600),(.135,.0475),(.1510,.0335),(.1620,.0205),(.1660,.0085),(.1632,-.0050),(.1573,-.0220),(.1507,-.0405),(.1448,-.0570),(.1410,-.0645),(.1335,-.0688),(.1200,-.0694),(.060,-.0694),(0,-.0694)]
 def cowl():
     "dark housing under the leather lip: two flat cheeks beside the unit that start at the carbon band and fall back into the funnel; above, the funnel begins hidden under the lip"
     O,(sx,sz,wx)=_outer(); n=236; hw=A(FIN); hin=_soft(cspl(np.r_[hw,(hw*[-1,1])[::-1][1:-1]],1200),4); hin=hin+[XF*.4,0]                       # front edge of the funnel, traced in image 6
@@ -26,7 +26,7 @@ def cowl():
     sf=Surf(Q,cu=True); sf.sg=1
     if sf.normals()[:,nq-7,2].mean()<0: sf.sg=-1
     sf.mesh('cowl','leatherB',M=CF,matfn=lambda U,V,C:np.where(V<nq-11,MI['satin'],MI['leatherB']),snap=(.1,0),crease=50)
-    a=A(_dt._ha0); a=np.r_[a+[.004+XF,.006],[[0,-.0778]],(a*[-1,1]+[-.004+XF,.006])[::-1],[[-.1225+XF,-.1040],[.1225+XF,-.1040]]]; plate('arch',ccw(a),'rubber',.002,bevel=.0002,segs=1,M=CF@trans(0,0,.0150),grid=.02,back=False)
+    a=A(_dt._ha0); a=np.r_[a+[.004+XF,-.0020],[[0,-.0946]],(a*[-1,1]+[-.004+XF,-.0020])[::-1],[[-.1225+XF,-.1040],[.1225+XF,-.1040]]]; plate('arch',ccw(a),'rubber',.002,bevel=.0002,segs=1,M=CF@trans(0,0,.0150),grid=.02,back=False)
 def panel_edge(): return _soft(cspl(_sym(_dt._hf),900),20)
 def panel():
     "one glossy black plate from edge to edge; fixed drawing and live read-outs are painted on it by the shader (uv runs on outside the drawing; the drawing moves with the dial centres DY)"

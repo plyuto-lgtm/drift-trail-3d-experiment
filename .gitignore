@@ -4,3 +4,8 @@ __pycache__
 .DS_Store
 .wrangler
 .dev.vars
+# the licensed engine recording must never be in this public repository
+m4.mp3
+m4.json
+assets/audio/m4.*
+*.sealed

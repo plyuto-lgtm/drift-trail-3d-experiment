@@ -10,6 +10,6 @@ W=np.array(piv['wheel'],np.float32)
 with open(CAB+'/bake.in','wb') as f:
     np.array([len(part),len(d['F']),len(MATS),0],np.int32).tofile(f)
     for a in (d['V'].astype(np.float32),d['N'].astype(np.float32),d['F'].astype(np.uint32),mat,grp,alb,W,np.linalg.inv(W).astype(np.float32)): np.ascontiguousarray(a).tofile(f)
-subprocess.run(['nice','-n','5',CAB+'/bake',CAB+'/bake.in',CAB+'/light.bin',sys.argv[1],sys.argv[2]],check=True)
+subprocess.run(['nice','-n','5',CAB+'/bake',CAB+'/bake.in',CAB+'/light.bin',sys.argv[1],sys.argv[2]]+([os.environ['KEEP']] if 'KEEP' in os.environ else []),check=True)   # KEEP: see rebake.py
 n=len(part); L=np.fromfile(CAB+'/light.bin',np.float32); aux=L[n*12:n*20].reshape(n,8)
 o=grp==0; print('sky vis mean %.3f ao %.3f buried %.3f'%(aux[o,1].mean(),aux[o,0].mean(),(aux[o,6]>.3).mean()))
