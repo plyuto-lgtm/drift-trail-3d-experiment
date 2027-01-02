@@ -87,11 +87,11 @@ fn win_light(p: vec3f, N: vec3f, bn: vec3f, ca: f32, k: f32) -> f32 { var o = 0.
   var T = dec(v.t); if (isW) { let c = cos(U.f2.z); let s = sin(U.f2.z); T += dec(v.s0) * c + dec(v.s1) * s; }
   let w = (frame.carToRel * vec4f(T.yzw, 0.0)).xyz; let E = max(envSH[0].rgb * T.x + 1.5 * (envSH[3].rgb * w.x + envSH[1].rgb * w.y + envSH[2].rgb * w.z), envSH[0].rgb * T.x * 0.12);
   let cs = vec3f(v.ch.x * 4.0, 0.0, v.ch.y * 4.0); let cg = (1.0 - 0.2126 * cs.x - 0.0722 * cs.z) / 0.7152; let tint = select(vec3f(cs.x, max(cg, 0.05), cs.z), vec3f(1.0), isW);
-  let sk = (E * tint + envSH[0].rgb * 0.24 * (0.08 + 0.92 * v.ao.x) * (0.74 + 0.56 * o.n.y)) * U.sun.w; let sky = select(mix(sk, vec3f(dot(sk, vec3f(0.2126, 0.7152, 0.0722))), 0.60), E * tint, part == P_ext); // black trim keeps neutral in coloured light
+  let sk = (E * tint + envSH[0].rgb * 0.13 * v.ao.x * v.ao.x * (0.55 + 0.75 * o.n.y)) * U.sun.w; let sky = select(mix(sk, vec3f(dot(sk, vec3f(0.2126, 0.7152, 0.0722))), 0.30), E * tint, part == P_ext); // black trim keeps neutral in coloured light
   // one- and two-bounce sun, as a function of the sun azimuth in the car frame
   let a = dec(v.s0) * SBMAX; let b = dec(v.s1) * SBMAX; var sb = a.x + a.y * U.f1.x + a.z * U.f1.y + a.w * U.f1.z + b.x * U.f1.w + b.y * U.f2.x + b.z * U.f2.y; if (isW) { sb = v.ao.w * v.ao.w * SBMAX; }
   let cb = vec3f(v.ch.z * 4.0, 0.0, v.ch.w * 4.0); let bg = max((1.0 - 0.2126 * cb.x - 0.0722 * cb.z) / 0.7152, 0.05);
-  let S = win_light(p, N, o.bent, v.ao.z, select(1.0, 0.55, isW)); let shape = select(mix(0.24, 1.75, smoothstep(0.02, 0.40, S)), 1.0, part == P_ext);
+  let S = win_light(p, N, o.bent, v.ao.z, select(1.0, 0.55, isW)); let shape = select(mix(0.05, 3.2, smoothstep(0.02, 0.70, S)) * mix(0.05, 1.0, smoothstep(0.64, 1.0, p.y)) * mix(1.0, 1.9, smoothstep(-0.55, -0.85, p.z)), 1.0, part == P_ext); // the light falls in from above: the top of the dash under the windscreen has most of it, what lies lower sinks into black, and with it what is less well made
   o.amb = vec4f(sky * shape + max(sb, 0.0) * vec3f(cb.x, bg, cb.z) * frame.sunColor * CL.sun, S);
   o.ao = vec4f(v.ao.x, v.ao.y * v.ao.y, v.ao.z, ext_sun(rel)); return o;
 }
@@ -306,7 +306,7 @@ fn cab_shadow(p: vec3f, N: vec3f, px: vec2f) -> f32 { // four bilinear taps on a
   if (!(GRP == 2u && (is(id, M_dial) || is(id, M_display) || is(id, M_needle) || is(id, M_gloss))) && !is(id, M_mirror)) { // the lit side: a broad satin lobe that slides over round parts; what turns away stays black. Parts far from the eye need less, the camera pass takes light from the near ones
     let far = 1.0 - 0.90 * smoothstep(0.55, 1.0, distance(U.eye.xyz, i.p)); let side = smoothstep(0.03, 0.42, i.amb.w); let k = select(select(select(0.60, 0.60, GRP == 1u), 0.36, GRP == 3u), 0.30, GRP == 0u && (is(id, M_suede) || is(id, M_carpet)));
     c += wc * (far * k * side * sqrt(sqrt(side)) * (0.45 + 1.0 * pow(1.0 - NoV, 1.6)) * m.spec * mao * sat(i.ao.x * 1.3) * (1.0 + gk * dot(N - N0, bn)));
-    c += wc * (far * smoothstep(45.0, 240.0, curv) * smoothstep(0.03, 0.24, i.amb.w) * sat(i.ao.x * 1.4) * m.spec * select(0.60, 1.00, GRP == 1u) * (0.4 + 0.6 * (1.0 - NoV))); } // rounded edges that look at a window carry a thin line of its light
+    c += wc * (far * smoothstep(45.0, 240.0, curv) * smoothstep(0.03, 0.24, i.amb.w) * sat(i.ao.x * 1.4) * m.spec * select(0.22, 0.38, GRP == 1u) * (0.4 + 0.6 * (1.0 - NoV))); } // rounded edges that look at a window carry a thin line of its light
   let pod = GRP == 2u && is(id, M_satin) && (part == P_wheel || part == P_padL || part == P_padR); if (GRP == 3u || pod || (GRP == 2u && (is(id, M_display) || is(id, M_gloss) || is(id, M_dial)))) { var Nc = select(N0, m.N, GRP == 2u && is(id, M_gloss)); let dial = GRP == 2u && is(id, M_dial);
     if (dial) { let g = i.p - vec3f(-0.37, 0.907, -0.690); Nc = normalize(vec3f(g.x * 2.3, 0.150 + g.y * 1.9, 1.0)); } // the cover glass is a gently bowed pane in front of the flat face
     let Rc = reflect(-V, Nc); let f0 = select(0.04, 0.020, GRP == 2u && (dial || is(id, M_display))); let nv = clamp(dot(Nc, V), 0.0, 1.0); let F = (f0 + (1.0 - f0) * pow(1.0 - nv, 5.0)) * select(select(1.0, m.coat, GRP == 3u || is(id, M_gloss)), select(0.55, 0.60, dial), dial || pod); let r = select(select(m.coatR, m.rough, GRP != 3u), select(0.27, 0.16, dial), dial || pod);
